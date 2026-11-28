@@ -39,6 +39,20 @@ const reviewedMovies = await getReviewedMovies();
 const vibeList = vibes.filter((vibe) => String(vibe ?? "").trim() !== "");
 const taquillaOpen = !isViewingPeriod && (await getOpenSelection()) !== null;
 
+// La taquilla y la película son estados excluyentes: o hay ronda abierta, o hay
+// una película en proceso, o no hay función. Un solo fotograma cuenta los tres.
+const sessionState = taquillaOpen
+  ? "open"
+  : isViewingPeriod && latestMovie
+    ? "film"
+    : "closed";
+const sessionTitle =
+  sessionState === "open"
+    ? "Taquilla"
+    : sessionState === "film"
+      ? "La película"
+      : "Sin función";
+
 const moodInfo = expectationMood ? getMoodConfig(expectationMood, "expectation") : null;
 
 // La reacción de la película en cartel: la misma secuencia que reproduce la portada.
@@ -61,13 +75,12 @@ const posterUrl = latestMovie?.poster_url
   : "/images/noImg.png";
 
 const frames = [
-  { id: "portada", n: "00", title: "Portada" },
-  { id: "taquilla", n: "01", title: "Taquilla" },
-  { id: "pelicula", n: "02", title: "La película" },
-  { id: "reacciones", n: "03", title: "Reacciones" },
-  { id: "criticas", n: "04", title: "Críticas" },
-  { id: "vibes", n: "05", title: "Vibes" },
-  { id: "cartelera", n: "06", title: "Cartelera" },
+  { id: "portada", n: "00", title: "Portada", live: false },
+  { id: "sesion", n: "01", title: sessionTitle, live: sessionState === "open" },
+  { id: "reacciones", n: "02", title: "Reacciones", live: false },
+  { id: "criticas", n: "03", title: "Críticas", live: false },
+  { id: "vibes", n: "04", title: "Vibes", live: false },
+  { id: "cartelera", n: "05", title: "Cartelera", live: false },
 ];
 ---
 
@@ -213,8 +226,9 @@ const frames = [
         border-left: 3px solid transparent;
         color: var(--paper-dim);
         text-decoration: none;
-        font-size: 0.66rem;
-        letter-spacing: 0.16em;
+        font-size: 0.64rem;
+        line-height: 1.35;
+        letter-spacing: 0.12em;
         text-transform: uppercase;
         transition:
           color 0.2s ease,
@@ -244,6 +258,17 @@ const frames = [
         font-size: 0.78rem;
         color: var(--red);
         letter-spacing: 0.04em;
+      }
+
+      .clapper__live {
+        width: 6px;
+        height: 6px;
+        margin-left: auto;
+        border-radius: 50%;
+        background: var(--red);
+        box-shadow: 0 0 0 3px rgba(184, 0, 26, 0.18);
+        flex: none;
+        align-self: center;
       }
 
       .clapper__foot {
@@ -469,7 +494,7 @@ const frames = [
       }
 
       /* ============================================================
-         FOTOGRAMA 02 — la película
+         FOTOGRAMA 01 — la sesión
          ============================================================ */
 
       .movie {
@@ -521,6 +546,14 @@ const frames = [
         font-size: 0.68rem;
         letter-spacing: 0.22em;
         text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .movie__lead {
+        margin: 0;
+        max-width: 46ch;
+        font-size: 0.8rem;
+        line-height: 1.55;
         color: var(--paper-dim);
       }
 
@@ -579,7 +612,7 @@ const frames = [
       }
 
       /* ============================================================
-         FOTOGRAMA 03 — reacciones (la reacción de la película)
+         FOTOGRAMA 02 — reacciones (la reacción de la película)
          ============================================================ */
 
       .screen {
@@ -627,7 +660,7 @@ const frames = [
       }
 
       /* ============================================================
-         FOTOGRAMA 04 — críticas
+         FOTOGRAMA 03 — críticas
          ============================================================ */
 
       .grid {
@@ -685,7 +718,7 @@ const frames = [
       }
 
       /* ============================================================
-         FOTOGRAMA 05 — vibes
+         FOTOGRAMA 04 — vibes
          ============================================================ */
 
       .vibes {
@@ -732,7 +765,7 @@ const frames = [
       }
 
       /* ============================================================
-         FOTOGRAMA 06 — cartelera
+         FOTOGRAMA 05 — cartelera
          ============================================================ */
 
       .colophon {
@@ -857,7 +890,25 @@ const frames = [
         }
 
         .movie {
-          grid-template-columns: minmax(110px, 150px) 1fr;
+          grid-template-columns: minmax(96px, 110px) 1fr;
+          gap: 14px;
+        }
+
+        .movie__title {
+          font-size: 1.28rem;
+        }
+
+        .movie__lead {
+          font-size: 0.74rem;
+        }
+
+        .expect__label {
+          letter-spacing: 0.18em;
+        }
+
+        .movie .empty {
+          font-size: 0.7rem;
+          letter-spacing: 0.06em;
         }
 
         .screen {
@@ -901,13 +952,19 @@ const frames = [
     <div class="shell">
       <aside class="clapper" aria-label="Índice de la bobina">
         <p class="clapper__brand" aria-hidden="true">ZK</p>
-        <p class="clapper__meta">Bobina 01<br />7 fotogramas<br />35 mm</p>
+        <p class="clapper__meta">Bobina 01<br />6 fotogramas<br />35 mm</p>
 
         <nav class="clapper__nav" aria-label="Fotogramas">
           {frames.map((frame) => (
-            <a class="clapper__link" href={`#${frame.id}`} data-frame-link={frame.id}>
+            <a
+              class="clapper__link"
+              href={`#${frame.id}`}
+              data-frame-link={frame.id}
+              title={frame.live ? "Taquilla abierta" : undefined}
+            >
               <span class="clapper__n">{frame.n}</span>
               <span>{frame.title}</span>
+              {frame.live && <span class="clapper__live" aria-hidden="true"></span>}
             </a>
           ))}
         </nav>
@@ -931,51 +988,88 @@ const frames = [
               entrada, una opinión que no se puede devolver.
             </p>
             <div class="hero__ask">
-              <a href="#taquilla">Empezar la bobina ↓</a>
+              <a href="#sesion">Empezar la bobina ↓</a>
             </div>
           </div>
           <div class="perf perf--r" aria-hidden="true"></div>
         </section>
 
-        <!-- 01 · taquilla -->
-        <section class="frame" id="taquilla" aria-labelledby="t-taquilla">
+        <!-- 01 · la sesión (taquilla abierta / película en proceso / sin función) -->
+        <section class="frame" id="sesion" aria-labelledby="t-sesion">
           <div class="perf perf--l" aria-hidden="true"></div>
           <div class="frame__body">
             <p class="kicker">
               <span class="kicker__n">01</span>
-              <span>Taquilla</span>
+              <span>{sessionTitle}</span>
               <span class="kicker__rule" aria-hidden="true"></span>
             </p>
 
-            {taquillaOpen ? (
+            {sessionState === "open" ? (
               <>
                 <span class="stamp">Abierta</span>
-                <h2 class="display" id="t-taquilla">El primero que pulse elige</h2>
+                <h2 class="display" id="t-sesion">El primero que pulse elige</h2>
                 <p class="lead">
                   Una entrada, una elección. Cuando alguien entra, la ronda se
                   cierra y la película pasa a crítica en proceso.
                 </p>
                 <a class="cta cta--red" href="/">Entrar y elegir →</a>
               </>
-            ) : isViewingPeriod && latestMovie ? (
+            ) : sessionState === "film" && latestMovie ? (
               <>
                 <span class="stamp">En proceso</span>
-                <h2 class="display" id="t-taquilla">
-                  {latestMovie.title}
-                </h2>
-                <p class="lead">
-                  La película ya está elegida y la crítica está en camino. Mientras
-                  tanto, abajo tienes lo que espera la gente.
-                </p>
-                <p class="hero__meta">
-                  Elegida por {latestMovie.selected_by || "Anónimo"}
-                  {watchedLabel ? ` · ${watchedLabel}` : ""}
-                </p>
+                <div class="movie">
+                  <figure class="movie__poster" style="margin: 0">
+                    <img
+                      src={posterUrl}
+                      alt={`Póster de ${latestMovie.title}`}
+                      width="500"
+                      height="750"
+                    />
+                  </figure>
+
+                  <div class="movie__info">
+                    <h2 class="movie__title" id="t-sesion">{latestMovie.title}</h2>
+                    <p class="movie__year">{latestMovie.year}</p>
+                    <p class="movie__lead">
+                      La crítica está en camino. Mientras tanto, esto es lo que
+                      espera la gente.
+                    </p>
+                    <p class="hero__meta">
+                      Elegida por {latestMovie.selected_by || "Anónimo"}
+                      {watchedLabel ? ` · ${watchedLabel}` : ""}
+                    </p>
+
+                    <div class="expect">
+                      <span class="expect__label">Lo que espera la gente</span>
+                    </div>
+
+                    {expectationComments.length > 0 ? (
+                      <ul class="voices">
+                        {expectationComments.slice(0, 3).map((comment) => (
+                          <li>
+                            <strong>{comment.author_name}</strong>
+                            {comment.content.length > 150
+                              ? `${comment.content.slice(0, 150)}…`
+                              : comment.content}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p class="empty">Todavía nadie ha dejado su expectativa</p>
+                    )}
+
+                    {expectationComments.length > 3 && (
+                      <p class="hero__meta">
+                        +{expectationComments.length - 3} expectativas más en la portada real
+                      </p>
+                    )}
+                  </div>
+                </div>
               </>
             ) : (
               <>
                 <span class="stamp">Cerrada</span>
-                <h2 class="display" id="t-taquilla">Sin función por ahora</h2>
+                <h2 class="display" id="t-sesion">Sin función por ahora</h2>
                 <p class="lead">
                   El próximo sorteo se anunciará en redes. Cuando abra, el botón
                   aparecerá aquí.
@@ -986,70 +1080,12 @@ const frames = [
           <div class="perf perf--r" aria-hidden="true"></div>
         </section>
 
-        <!-- 02 · la película -->
-        <section class="frame" id="pelicula" aria-labelledby="t-pelicula">
-          <div class="perf perf--l" aria-hidden="true"></div>
-          <div class="frame__body">
-            <p class="kicker">
-              <span class="kicker__n">02</span>
-              <span>La película</span>
-              <span class="kicker__rule" aria-hidden="true"></span>
-            </p>
-
-            {latestMovie ? (
-              <div class="movie">
-                <figure class="movie__poster" style="margin: 0">
-                  <img
-                    src={posterUrl}
-                    alt={`Póster de ${latestMovie.title}`}
-                    width="500"
-                    height="750"
-                  />
-                </figure>
-
-                <div class="movie__info">
-                  <h2 class="movie__title" id="t-pelicula">{latestMovie.title}</h2>
-                  <p class="movie__year">{latestMovie.year}</p>
-
-                  <div class="expect">
-                    <span class="expect__label">Lo que espera la gente</span>
-                  </div>
-
-                  {expectationComments.length > 0 ? (
-                    <ul class="voices">
-                      {expectationComments.slice(0, 3).map((comment) => (
-                        <li>
-                          <strong>{comment.author_name}</strong>
-                          {comment.content.length > 150
-                            ? `${comment.content.slice(0, 150)}…`
-                            : comment.content}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p class="empty">Todavía nadie ha dejado su expectativa</p>
-                  )}
-
-                  {expectationComments.length > 3 && (
-                    <p class="hero__meta">
-                      +{expectationComments.length - 3} expectativas más en la portada real
-                    </p>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <p class="empty">Sin película en cartel</p>
-            )}
-          </div>
-          <div class="perf perf--r" aria-hidden="true"></div>
-        </section>
-
-        <!-- 03 · reacciones -->
+        <!-- 02 · reacciones -->
         <section class="frame" id="reacciones" aria-labelledby="t-reacciones">
           <div class="perf perf--l" aria-hidden="true"></div>
           <div class="frame__body">
             <p class="kicker">
-              <span class="kicker__n">03</span>
+              <span class="kicker__n">02</span>
               <span>Reacciones</span>
               <span class="kicker__rule" aria-hidden="true"></span>
             </p>
@@ -1088,12 +1124,12 @@ const frames = [
           <div class="perf perf--r" aria-hidden="true"></div>
         </section>
 
-        <!-- 04 · críticas -->
+        <!-- 03 · críticas -->
         <section class="frame" id="criticas" aria-labelledby="t-criticas">
           <div class="perf perf--l" aria-hidden="true"></div>
           <div class="frame__body">
             <p class="kicker">
-              <span class="kicker__n">04</span>
+              <span class="kicker__n">03</span>
               <span>Críticas</span>
               <span class="kicker__rule" aria-hidden="true"></span>
             </p>
@@ -1137,7 +1173,7 @@ const frames = [
           <div class="perf perf--l" aria-hidden="true"></div>
           <div class="frame__body">
             <p class="kicker">
-              <span class="kicker__n">05</span>
+              <span class="kicker__n">04</span>
               <span>Vibes</span>
               <span class="kicker__rule" aria-hidden="true"></span>
             </p>
@@ -1170,7 +1206,7 @@ const frames = [
           <div class="perf perf--l" aria-hidden="true"></div>
           <div class="frame__body">
             <p class="kicker">
-              <span class="kicker__n">06</span>
+              <span class="kicker__n">05</span>
               <span>Cartelera</span>
               <span class="kicker__rule" aria-hidden="true"></span>
             </p>
