@@ -650,6 +650,176 @@ const frames = [
         outline-offset: 3px;
       }
 
+      /* ---------- libro de visitas (comentarios de expectativas) ---------- */
+
+      .comments__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .comments__item {
+        padding: 2px 0 2px 14px;
+        border-left: 2px solid var(--red);
+      }
+
+      .comments__meta {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        margin: 0 0 4px;
+      }
+
+      .comments__author {
+        color: var(--paper);
+        font-size: 0.62rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .comments__date {
+        color: rgba(236, 226, 201, 0.38);
+        font-size: 0.56rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .comments__text {
+        margin: 0;
+        color: var(--paper-dim);
+        font-size: 0.84rem;
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+
+      .comments__empty {
+        margin: 0;
+        padding: 14px 0;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        color: rgba(236, 226, 201, 0.5);
+        font-size: 0.82rem;
+      }
+
+      .comments__form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 26px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+      }
+
+      .comments__title {
+        margin: 0;
+        color: var(--paper);
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: 1.05rem;
+        letter-spacing: 0.02em;
+      }
+
+      .comments__field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .comments__label {
+        font-size: 0.56rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .comments__input,
+      .comments__textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid rgba(236, 226, 201, 0.22);
+        background: rgba(0, 0, 0, 0.25);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.82rem;
+        line-height: 1.5;
+      }
+
+      .comments__textarea {
+        min-height: 110px;
+        resize: vertical;
+      }
+
+      .comments__input::placeholder,
+      .comments__textarea::placeholder {
+        color: rgba(236, 226, 201, 0.3);
+      }
+
+      .comments__input:focus-visible,
+      .comments__textarea:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 1px;
+        border-color: var(--red);
+      }
+
+      .comments__counter {
+        align-self: flex-end;
+        font-size: 0.56rem;
+        letter-spacing: 0.1em;
+        color: rgba(236, 226, 201, 0.4);
+      }
+
+      .comments__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 18px;
+      }
+
+      .comments__submit {
+        padding: 12px 24px;
+        border: 2px solid var(--red);
+        background: var(--red);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.64rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      .comments__submit:hover,
+      .comments__submit:focus-visible {
+        background: transparent;
+        color: var(--red);
+      }
+
+      .comments__submit:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 3px;
+      }
+
+      .comments__message {
+        margin: 0;
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        color: var(--paper-dim);
+      }
+
+      .comments__message.is-success {
+        color: var(--paper);
+      }
+
+      .comments__message.is-error {
+        color: var(--red);
+      }
+
       /* ============================================================
          FOTOGRAMA 01 — la sesión
          ============================================================ */
@@ -751,6 +921,10 @@ const frames = [
         list-style: none;
       }
 
+      .voices[hidden] {
+        display: none;
+      }
+
       .voices li {
         padding-left: 12px;
         border-left: 2px solid var(--red);
@@ -766,6 +940,36 @@ const frames = [
         letter-spacing: 0.18em;
         text-transform: uppercase;
         margin-bottom: 2px;
+      }
+
+      .expectation-open {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 2px solid var(--red);
+        background: transparent;
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.64rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      .expectation-open:hover,
+      .expectation-open:focus-visible {
+        background: var(--red);
+        color: var(--paper);
+      }
+
+      .expectation-open:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 3px;
       }
 
       /* ============================================================
@@ -1089,6 +1293,23 @@ const frames = [
           letter-spacing: 0.06em;
         }
 
+        .expectation-open {
+          width: 100%;
+          justify-content: center;
+          padding: 9px 10px;
+          font-size: 0.58rem;
+          letter-spacing: 0.1em;
+        }
+
+        .comments__actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .comments__submit {
+          width: 100%;
+        }
+
         .screen {
           min-height: clamp(190px, 30vh, 280px);
         }
@@ -1225,26 +1446,31 @@ const frames = [
                       <span class="expect__label">Lo que espera la gente</span>
                     </div>
 
-                    {expectationComments.length > 0 ? (
-                      <ul class="voices">
-                        {expectationComments.slice(0, 3).map((comment) => (
-                          <li>
-                            <strong>{comment.author_name}</strong>
-                            {comment.content.length > 150
-                              ? `${comment.content.slice(0, 150)}…`
-                              : comment.content}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p class="empty">Todavía nadie ha dejado su expectativa</p>
-                    )}
+                    <ul
+                      class="voices"
+                      data-preview-list
+                      hidden={expectationComments.length === 0}
+                    >
+                      {expectationComments.slice(0, 3).map((comment) => (
+                        <li>
+                          <strong>{comment.author_name}</strong>
+                          {comment.content.length > 150
+                            ? `${comment.content.slice(0, 150)}…`
+                            : comment.content}
+                        </li>
+                      ))}
+                    </ul>
+                    <p
+                      class="empty"
+                      data-preview-empty
+                      hidden={expectationComments.length > 0}
+                    >
+                      Todavía nadie ha dejado su expectativa
+                    </p>
 
-                    {expectationComments.length > 3 && (
-                      <p class="hero__meta">
-                        +{expectationComments.length - 3} expectativas más en la portada real
-                      </p>
-                    )}
+                    <button type="button" class="expectation-open" data-comments-open>
+                      💬 ¿Qué esperas? (<span data-comments-count>{expectationComments.length}</span>)
+                    </button>
                   </div>
                 </div>
               </>
@@ -1459,6 +1685,120 @@ const frames = [
       </div>
     </dialog>
 
+    {latestMovie && isViewingPeriod && (
+      <dialog
+        class="about comments"
+        id="expectation-comments"
+        aria-labelledby="comments-title"
+      >
+        <div class="about__scroll">
+          <p class="about__eyebrow">
+            Libro de visitas · <span data-comments-count>{expectationComments.length}</span>{" "}
+            <span data-comments-word>
+              {expectationComments.length === 1 ? "expectativa" : "expectativas"}
+            </span>
+          </p>
+          <h2 class="about__title" id="comments-title">
+            ¿Qué esperas de "{latestMovie.title}"?
+          </h2>
+
+          <ul class="comments__list" id="comments-list">
+            {expectationComments.map((comment) => (
+              <li class="comments__item">
+                <p class="comments__meta">
+                  <strong class="comments__author">{comment.author_name}</strong>
+                  <span class="comments__date">
+                    {new Date(comment.created_at).toLocaleDateString("es-ES", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                    })}
+                  </span>
+                </p>
+                <p class="comments__text">{comment.content}</p>
+              </li>
+            ))}
+          </ul>
+          <p
+            class="comments__empty"
+            id="comments-empty"
+            hidden={expectationComments.length > 0}
+          >
+            Sé el primero en comentar qué esperas de esta peli.
+          </p>
+
+          <form class="comments__form" id="expectation-form">
+            <h3 class="comments__title">Comparte tus expectativas</h3>
+            <input
+              type="hidden"
+              id="expectation-film-id"
+              value={latestMovie.film_id}
+            />
+
+            <div class="comments__field">
+              <label class="comments__label" for="expectation-author">Tu nombre</label>
+              <input
+                class="comments__input"
+                type="text"
+                id="expectation-author"
+                name="author_name"
+                maxlength="100"
+                required
+                placeholder="Escribe tu nombre..."
+              />
+            </div>
+
+            <div class="comments__field">
+              <label class="comments__label" for="expectation-content">Comentario</label>
+              <textarea
+                class="comments__textarea"
+                id="expectation-content"
+                name="content"
+                maxlength="2000"
+                rows="4"
+                required
+                placeholder="¿Qué esperas de esta película? ¿La conoces? ¿Qué opinas?"
+              ></textarea>
+              <span class="comments__counter">
+                <span id="expectation-count">0</span>/2000
+              </span>
+            </div>
+
+            <div class="comments__actions">
+              <button type="submit" class="comments__submit">Enviar comentario</button>
+              <p
+                class="comments__message"
+                id="expectation-message"
+                role="status"
+                aria-live="polite"
+              ></p>
+            </div>
+          </form>
+        </div>
+
+        <div class="about__foot">
+          <button type="button" class="about__close" data-comments-close>Cerrar</button>
+        </div>
+      </dialog>
+    )}
+
+    <template id="comment-item-template">
+      <li class="comments__item">
+        <p class="comments__meta">
+          <strong class="comments__author"></strong>
+          <span class="comments__date"></span>
+        </p>
+        <p class="comments__text"></p>
+      </li>
+    </template>
+
+    <template id="voice-item-template">
+      <li>
+        <strong></strong>
+        <span></span>
+      </li>
+    </template>
+
     <script>
       const reel = document.getElementById("reel") as HTMLElement | null;
       const links = new Map<string, HTMLAnchorElement>();
@@ -1506,6 +1846,148 @@ const frames = [
 
         about.addEventListener("click", (event) => {
           if (event.target === about) about.close();
+        });
+      }
+
+      // Libro de visitas: comentarios de expectativas de la película en curso.
+      const commentsDialog = document.getElementById(
+        "expectation-comments",
+      ) as HTMLDialogElement | null;
+
+      if (commentsDialog) {
+        document.querySelectorAll<HTMLButtonElement>("[data-comments-open]").forEach((button) => {
+          button.addEventListener("click", () => commentsDialog.showModal());
+        });
+
+        document
+          .querySelectorAll<HTMLButtonElement>("[data-comments-close]")
+          .forEach((button) => {
+            button.addEventListener("click", () => commentsDialog.close());
+          });
+
+        commentsDialog.addEventListener("click", (event) => {
+          if (event.target === commentsDialog) commentsDialog.close();
+        });
+      }
+
+      const commentForm = document.getElementById("expectation-form") as HTMLFormElement | null;
+      const commentContent = document.getElementById(
+        "expectation-content",
+      ) as HTMLTextAreaElement | null;
+      const commentCounter = document.getElementById("expectation-count");
+      const commentMessage = document.getElementById("expectation-message");
+      const commentList = document.getElementById("comments-list");
+      const commentEmpty = document.getElementById("comments-empty");
+      const previewList = document.querySelector<HTMLUListElement>("[data-preview-list]");
+      const previewEmpty = document.querySelector<HTMLElement>("[data-preview-empty]");
+      const commentTemplate = document.getElementById(
+        "comment-item-template",
+      ) as HTMLTemplateElement | null;
+      const voiceTemplate = document.getElementById(
+        "voice-item-template",
+      ) as HTMLTemplateElement | null;
+
+      if (commentContent && commentCounter) {
+        commentContent.addEventListener("input", () => {
+          commentCounter.textContent = String(commentContent.value.length);
+        });
+      }
+
+      const updateCommentCount = (total: number) => {
+        document.querySelectorAll<HTMLElement>("[data-comments-count]").forEach((element) => {
+          element.textContent = String(total);
+        });
+        document.querySelectorAll<HTMLElement>("[data-comments-word]").forEach((element) => {
+          element.textContent = total === 1 ? "expectativa" : "expectativas";
+        });
+      };
+
+      if (commentForm) {
+        commentForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+
+          const filmId = (
+            document.getElementById("expectation-film-id") as HTMLInputElement | null
+          )?.value;
+          const author = (
+            document.getElementById("expectation-author") as HTMLInputElement | null
+          )?.value.trim();
+          const content = commentContent?.value.trim() ?? "";
+
+          if (!filmId || !author || !content) {
+            if (commentMessage) {
+              commentMessage.textContent = "Rellena tu nombre y el comentario.";
+              commentMessage.className = "comments__message is-error";
+            }
+            return;
+          }
+
+          if (commentMessage) {
+            commentMessage.textContent = "Enviando...";
+            commentMessage.className = "comments__message";
+          }
+
+          try {
+            const response = await fetch("/api/add-expectation-comment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ film_id: filmId, author_name: author, content }),
+            });
+            const data = await response.json();
+
+            if (!data.success) {
+              if (commentMessage) {
+                commentMessage.textContent = `✗ ${data.message || "No se pudo enviar."}`;
+                commentMessage.className = "comments__message is-error";
+              }
+              return;
+            }
+
+            if (commentList && commentTemplate) {
+              const item = commentTemplate.content.firstElementChild?.cloneNode(
+                true,
+              ) as HTMLElement | undefined;
+
+              if (item) {
+                item.querySelector(".comments__author")!.textContent = author;
+                item.querySelector(".comments__date")!.textContent = "ahora";
+                item.querySelector(".comments__text")!.textContent = content;
+                commentList.append(item);
+                item.scrollIntoView({ block: "nearest" });
+              }
+            }
+            commentEmpty?.setAttribute("hidden", "");
+
+            // Refresca la vista previa del fotograma si aún caben comentarios.
+            if (previewList && voiceTemplate && previewList.children.length < 3) {
+              const item = voiceTemplate.content.firstElementChild?.cloneNode(
+                true,
+              ) as HTMLElement | undefined;
+
+              if (item) {
+                item.querySelector("strong")!.textContent = author;
+                item.querySelector("span")!.textContent =
+                  content.length > 150 ? `${content.slice(0, 150)}…` : content;
+                previewList.append(item);
+                previewList.hidden = false;
+              }
+            }
+            previewEmpty?.setAttribute("hidden", "");
+
+            updateCommentCount(commentList ? commentList.children.length : 1);
+
+            commentForm.reset();
+            if (commentCounter) commentCounter.textContent = "0";
+            if (commentMessage) {
+              commentMessage.textContent = "✓ Comentario añadido.";
+              commentMessage.className = "comments__message is-success";
+            }
+          } catch {
+            if (commentMessage) {
+              commentMessage.textContent = "✗ Error al enviar. Inténtalo de nuevo.";
+              commentMessage.className = "comments__message is-error";
+            }
+          }
         });
       }
     </script>
