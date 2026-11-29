@@ -1,0 +1,258 @@
+---
+import LabLayout from "../../../layouts/LabLayout.astro";
+import { getReviewsByVibe } from "../../../lib/db";
+import { getMovieById } from "../../../lib/catalogUtils";
+import { VIBES, VIBE_VALUES } from "../../../lib/vibes";
+
+const vibe = Astro.params.vibe ?? "";
+
+if (!VIBE_VALUES.has(vibe)) {
+  return Astro.redirect("/lab/vibes/mola");
+}
+
+type ReviewRow = Awaited<ReturnType<typeof getReviewsByVibe>>[number];
+
+const allReviews = await getReviewsByVibe(vibe);
+
+const grouped = new Map<
+  number,
+  { review: ReviewRow; count: number; reviewIds: number[] }
+>();
+
+for (const review of allReviews) {
+  const current = grouped.get(review.film_id);
+  if (current) {
+    current.count += 1;
+    current.reviewIds.push(review.id);
+  } else {
+    grouped.set(review.film_id, {
+      review,
+      count: 1,
+      reviewIds: [review.id],
+    });
+  }
+}
+
+const collator = new Intl.Collator("es");
+
+const films = Array.from(grouped.values())
+  .map((group) => {
+    const movie = getMovieById(group.review.film_id);
+    const posterPath = group.review.poster_url || movie?.poster_path || null;
+
+    return {
+      id: group.review.film_id,
+      reviewId: group.review.id,
+      title: group.review.title || movie?.title || "Sin título",
+      year: group.review.year || movie?.year || "",
+      count: group.count,
+      posterUrl: posterPath
+        ? `https://image.tmdb.org/t/p/w300${posterPath}`
+        : "/images/noImg.png",
+    };
+  })
+  .sort((a, b) => collator.compare(a.title, b.title));
+
+const currentLabel =
+  VIBES.find((option) => option.value === vibe)?.label ?? vibe.toUpperCase();
+---
+
+<LabLayout
+  title={`Laboratorio · ${currentLabel} · Zinema Kamikaze`}
+  section="vibes"
+>
+  <main>
+    <section class="lab-hero">
+      <p class="lab-kicker"><span class="lab-kicker__n">04</span> Vibes</p>
+      <h1 class="lab-title lab-title--vibe">{currentLabel}</h1>
+      <p class="lab-sub">
+        {films.length} {films.length === 1 ? "película" : "películas"} ·
+        {" "}
+        {allReviews.length} {allReviews.length === 1 ? "crítica" : "críticas"}
+      </p>
+
+      <ul class="vibe-index" aria-label="Todas las vibes">
+        {
+          VIBES.map((option) => (
+            <li>
+              <a
+                class:list={[
+                  "vibe-chip",
+                  option.value === vibe && "is-current",
+                ]}
+                href={`/lab/vibes/${encodeURIComponent(option.value)}`}
+                aria-current={option.value === vibe ? "page" : undefined}
+              >
+                {option.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    {
+      films.length > 0 ? (
+        <ul class="vibes-grid">
+          {films.map((film) => (
+            <li class="vibe-card">
+              <a href={`/lab/critica/${film.reviewId}`}>
+                <div class="vibe-card__poster">
+                  <img
+                    src={film.posterUrl}
+                    alt={`Póster de ${film.title}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  {film.count > 1 && (
+                    <span
+                      class="vibe-card__count"
+                      title={`${film.count} críticas con este vibe`}
+                    >
+                      ×{film.count}
+                    </span>
+                  )}
+                </div>
+                <p class="vibe-card__title">
+                  {film.title}
+                  {film.year && (
+                    <span class="vibe-card__year"> ({film.year})</span>
+                  )}
+                </p>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="lab-empty">
+          <p>Todavía no hay películas con este vibe.</p>
+          <a class="lab-btn" href="/lab/vibes/mola">Ver «MOLA»</a>
+        </div>
+      )
+    }
+  </main>
+</LabLayout>
+
+<style>
+  .lab-title--vibe {
+    text-transform: uppercase;
+    font-size: clamp(2.4rem, 8vw, 5rem);
+  }
+
+  .vibe-index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .vibe-chip {
+    display: inline-block;
+    padding: 7px 12px;
+    border: 1px solid var(--line-strong);
+    font-size: 0.56rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--paper-dim);
+    transition:
+      border-color 0.2s ease,
+      color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .vibe-chip:hover,
+  .vibe-chip:focus-visible {
+    border-color: var(--red);
+    color: var(--red);
+  }
+
+  .vibe-chip.is-current {
+    border-color: var(--red);
+    background: var(--red);
+    color: var(--paper);
+  }
+
+  .vibes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 28px 18px;
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .vibe-card a {
+    display: block;
+    text-decoration: none;
+  }
+
+  .vibe-card__poster {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--ink-2);
+    transition: border-color 0.2s ease;
+  }
+
+  .vibe-card__poster img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+  }
+
+  .vibe-card a:hover .vibe-card__poster,
+  .vibe-card a:focus-visible .vibe-card__poster {
+    border-color: var(--red);
+  }
+
+  .vibe-card a:hover img,
+  .vibe-card a:focus-visible img {
+    transform: scale(1.04);
+  }
+
+  .vibe-card__count {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 7px;
+    background: var(--red);
+    color: var(--paper);
+    font-size: 0.56rem;
+    letter-spacing: 0.08em;
+  }
+
+  .vibe-card__title {
+    margin: 9px 0 0;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    color: var(--paper);
+  }
+
+  .vibe-card__year {
+    color: var(--paper-dim);
+    font-size: 0.72rem;
+  }
+
+  @media (max-width: 640px) {
+    .vibes-grid {
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 22px 12px;
+    }
+
+    .vibe-index {
+      gap: 6px;
+    }
+
+    .vibe-chip {
+      padding: 6px 9px;
+      font-size: 0.5rem;
+      letter-spacing: 0.12em;
+    }
+  }
+</style>
