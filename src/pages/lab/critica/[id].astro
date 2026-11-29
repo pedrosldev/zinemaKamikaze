@@ -1,0 +1,987 @@
+---
+import LabLayout from "../../../layouts/LabLayout.astro";
+import {
+  getReviewById,
+  getReviewCountByFilmId,
+  getCommentsByReviewId,
+} from "../../../lib/db";
+import { getMovieById } from "../../../lib/catalogUtils";
+import { getMoodConfig } from "../../../lib/moodMapper";
+
+const review = await getReviewById(Number(Astro.params.id));
+
+if (!review) {
+  return Astro.redirect("/lab");
+}
+
+const reviewCount = await getReviewCountByFilmId(review.film_id);
+const comments = await getCommentsByReviewId(review.id);
+const movie = getMovieById(review.film_id);
+
+const expectation = review.expectation_mood
+  ? getMoodConfig(review.expectation_mood, "expectation")
+  : null;
+const final = review.final_mood
+  ? getMoodConfig(review.final_mood, "final")
+  : null;
+
+const paragraphs = (review.review ?? "")
+  .split(/\n{2,}/)
+  .map((paragraph) => paragraph.trim())
+  .filter(Boolean);
+
+const backdropUrl = movie?.poster_path
+  ? `https://image.tmdb.org/t/p/w780${movie.poster_path}`
+  : "";
+const posterUrl = movie?.poster_path
+  ? `https://image.tmdb.org/t/p/w200${movie.poster_path}`
+  : "/images/noImg.png";
+---
+
+<LabLayout
+  title={`Laboratorio · ${review.title} · Zinema Kamikaze`}
+  section="crítica"
+>
+  <main class="critica">
+    {
+      backdropUrl && (
+        <div
+          class="critica__backdrop"
+          style={`background-image: url('${backdropUrl}')`}
+          aria-hidden="true"
+        />
+      )
+    }
+
+    <header class="critica__head">
+      <p class="lab-kicker">
+        <span class="lab-kicker__n">#{review.id}</span> Crítica
+      </p>
+
+      <h1 class="lab-title lab-title--critica">
+        {review.title}
+        {review.year && <span class="critica__year">({review.year})</span>}
+      </h1>
+
+      <div class="critica__meta">
+        {review.vibe && (
+          <a class="chip" href={`/vibe/${review.vibe}`}>
+            Vibe: {review.vibe}
+          </a>
+        )}
+        {review.selected_by && (
+          <span class="chip">Elegida por {review.selected_by}</span>
+        )}
+        {
+          review.watched_date && (
+            <span class="chip">
+              {new Date(review.watched_date).toLocaleDateString("es-ES", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </span>
+          )
+        }
+        {reviewCount > 1 && (
+          <a class="chip" href={`/lab/ficha/${review.film_id}`}>
+            {reviewCount} visionados
+          </a>
+        )}
+      </div>
+
+      {
+        (expectation || final) && (
+          <div class="critica__moods">
+            {expectation && (
+              <span class="sello">
+                <small>Antes</small>
+                <span>
+                  {expectation.emoji} {expectation.label}
+                </span>
+              </span>
+            )}
+            {final && (
+              <span class="sello sello--final">
+                <small>Después</small>
+                <span>
+                  {final.emoji} {final.label}
+                </span>
+              </span>
+            )}
+          </div>
+        )
+      }
+    </header>
+
+    <div class="critica__grid">
+      <div class="critica__main">
+        {
+          review.youtube_id && (
+            <div class="tira">
+              <span class="tira__rail" aria-hidden="true" />
+              <div class="tira__screen">
+                <lite-youtube
+                  videoid={review.youtube_id}
+                  style={`background-image: url('https://i.ytimg.com/vi/${review.youtube_id}/hqdefault.jpg');`}
+                />
+              </div>
+              <span class="tira__rail" aria-hidden="true" />
+            </div>
+          )
+        }
+
+        <article class="programa">
+          <p class="programa__eyebrow">
+            Programa de mano · Zinema Kamikaze
+          </p>
+
+          {
+            paragraphs.length > 0 ? (
+              <div class="programa__text">
+                {paragraphs.map((paragraph) => (
+                  <p>{paragraph}</p>
+                ))}
+              </div>
+            ) : (
+              <p class="programa__empty">
+                Esta crítica aún no tiene texto escrito. Puedes ver el vídeo o
+                dejar un comentario.
+              </p>
+            )
+          }
+
+          <p class="programa__sign">— Zinema Kamikaze</p>
+        </article>
+      </div>
+
+      <aside class="critica__side">
+        <div class="side-card">
+          <p class="side-card__title">La película</p>
+          <a class="side-movie" href={`/lab/ficha/${review.film_id}`}>
+            <img src={posterUrl} alt="" loading="lazy" />
+            <span>
+              {review.title}
+              {review.year && <small>{review.year}</small>}
+            </span>
+          </a>
+          <a class="lab-btn" href={`/lab/ficha/${review.film_id}`}>
+            Ver ficha →
+          </a>
+        </div>
+
+        <div class="side-card">
+          <p class="side-card__title">Comentarios</p>
+          <p class="side-card__count">
+            <span data-comments-count>{comments.length}</span>
+            {comments.length === 1 ? " comentario" : " comentarios"}
+          </p>
+          <button
+            type="button"
+            class="lab-btn lab-btn--solid"
+            data-comments-open
+          >
+            💬 Leer y comentar
+          </button>
+        </div>
+
+        <div class="side-card">
+          <p class="side-card__title">Sigue leyendo</p>
+          <div class="side-links">
+            {review.vibe && (
+              <a href={`/vibe/${review.vibe}`}>Más críticas «{review.vibe}» →</a>
+            )}
+            <a href="/lab/catalogo">Explorar la cartelera →</a>
+            <a href="/lab">Índice del laboratorio →</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dialog
+    class="comments-dialog"
+    id="comments-dialog"
+    aria-labelledby="comments-title"
+  >
+    <div class="comments-dialog__body">
+      <p class="comments-dialog__eyebrow">
+        Comentarios · <span data-comments-count>{comments.length}</span>
+      </p>
+      <h2 class="comments-dialog__title" id="comments-title">
+        Sobre «{review.title}»
+      </h2>
+
+      <ul class="comments" id="comments-list">
+        {
+          comments.map((comment) => (
+            <li class="comments__item">
+              <p class="comments__meta">
+                <strong class="comments__author">{comment.author_name}</strong>
+                <span class="comments__date">
+                  {new Date(comment.created_at).toLocaleDateString("es-ES", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })}
+                </span>
+              </p>
+              <p class="comments__text">{comment.content}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p
+        class="comments__empty"
+        id="comments-empty"
+        hidden={comments.length > 0}
+      >
+        Sé el primero en comentar esta crítica.
+      </p>
+
+      <form class="comments__form" id="comments-form">
+        <input type="hidden" name="review_id" value={review.id} />
+
+        <div class="comments__field">
+          <label class="comments__label" for="comments-author">Tu nombre</label>
+          <input
+            class="comments__input"
+            type="text"
+            id="comments-author"
+            name="author_name"
+            maxlength="100"
+            required
+            placeholder="Escribe tu nombre..."
+          />
+        </div>
+
+        <div class="comments__field">
+          <label class="comments__label" for="comments-content">
+            Comentario
+          </label>
+          <textarea
+            class="comments__textarea"
+            id="comments-content"
+            name="content"
+            maxlength="2000"
+            rows="4"
+            required
+            placeholder="Comparte tu opinión sobre esta crítica..."
+          ></textarea>
+          <span class="comments__counter">
+            <span id="comments-counter">0</span>/2000
+          </span>
+        </div>
+
+        <div class="comments__actions">
+          <button type="submit" class="comments__submit">
+            Enviar comentario
+          </button>
+          <p
+            class="comments__message"
+            id="comments-message"
+            role="status"
+            aria-live="polite"
+          ></p>
+        </div>
+      </form>
+    </div>
+
+    <div class="comments-dialog__foot">
+      <button type="button" class="comments__close" data-comments-close>
+        Cerrar
+      </button>
+    </div>
+  </dialog>
+
+  <template id="critica-comment-template">
+    <li class="comments__item">
+      <p class="comments__meta">
+        <strong class="comments__author"></strong>
+        <span class="comments__date"></span>
+      </p>
+      <p class="comments__text"></p>
+    </li>
+  </template>
+</LabLayout>
+
+<script>
+  import "@justinribeiro/lite-youtube";
+
+  const dialog = document.getElementById(
+    "comments-dialog",
+  ) as HTMLDialogElement | null;
+
+  if (dialog) {
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-comments-open]")
+      .forEach((button) => {
+        button.addEventListener("click", () => dialog.showModal());
+      });
+
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-comments-close]")
+      .forEach((button) => {
+        button.addEventListener("click", () => dialog.close());
+      });
+
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+
+  const form = document.getElementById("comments-form") as HTMLFormElement | null;
+  const textarea = document.getElementById(
+    "comments-content",
+  ) as HTMLTextAreaElement | null;
+  const counter = document.getElementById("comments-counter");
+  const message = document.getElementById("comments-message");
+  const list = document.getElementById("comments-list");
+  const empty = document.getElementById("comments-empty");
+  const template = document.getElementById(
+    "critica-comment-template",
+  ) as HTMLTemplateElement | null;
+
+  if (textarea && counter) {
+    textarea.addEventListener("input", () => {
+      counter.textContent = String(textarea.value.length);
+    });
+  }
+
+  const updateCount = (total: number) => {
+    document.querySelectorAll<HTMLElement>("[data-comments-count]").forEach((element) => {
+      element.textContent = String(total);
+    });
+  };
+
+  if (form) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const data = new FormData(form);
+      const reviewId = data.get("review_id");
+      const author = String(data.get("author_name") ?? "").trim();
+      const content = String(data.get("content") ?? "").trim();
+
+      if (!author || !content) {
+        if (message) {
+          message.textContent = "Rellena tu nombre y el comentario.";
+          message.className = "comments__message is-error";
+        }
+        return;
+      }
+
+      if (message) {
+        message.textContent = "Enviando...";
+        message.className = "comments__message";
+      }
+
+      try {
+        const response = await fetch("/api/add-comment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            review_id: reviewId,
+            author_name: author,
+            content,
+          }),
+        });
+        const result = await response.json();
+
+        if (!result.success) {
+          if (message) {
+            message.textContent = `✗ ${result.message || "No se pudo enviar."}`;
+            message.className = "comments__message is-error";
+          }
+          return;
+        }
+
+        if (list && template) {
+          const item = template.content.firstElementChild?.cloneNode(
+            true,
+          ) as HTMLElement | undefined;
+
+          if (item) {
+            item.querySelector(".comments__author")!.textContent = author;
+            item.querySelector(".comments__date")!.textContent = "ahora";
+            item.querySelector(".comments__text")!.textContent = content;
+            list.append(item);
+            item.scrollIntoView({ block: "nearest" });
+          }
+        }
+
+        empty?.setAttribute("hidden", "");
+        updateCount(list ? list.children.length : 1);
+
+        form.reset();
+        if (counter) counter.textContent = "0";
+        if (message) {
+          message.textContent = "✓ Comentario añadido.";
+          message.className = "comments__message is-success";
+        }
+      } catch {
+        if (message) {
+          message.textContent = "✗ Error al enviar. Inténtalo de nuevo.";
+          message.className = "comments__message is-error";
+        }
+      }
+    });
+  }
+</script>
+
+<style>
+  .critica {
+    position: relative;
+  }
+
+  .critica__backdrop {
+    position: fixed;
+    inset: 0 0 auto;
+    height: min(72vh, 640px);
+    z-index: 0;
+    pointer-events: none;
+    background-position: center top;
+    background-size: cover;
+    filter: blur(46px) saturate(0.55) brightness(0.55);
+    opacity: 0.16;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 16%,
+      #000 58%,
+      transparent 100%
+    );
+  }
+
+  .critica__head {
+    position: relative;
+    z-index: 1;
+    padding-top: clamp(34px, 7vh, 72px);
+  }
+
+  .lab-title--critica {
+    margin: 10px 0 16px;
+    font-size: clamp(2.1rem, 6vw, 4.2rem);
+    line-height: 0.98;
+  }
+
+  .critica__year {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.34em;
+    color: var(--paper-dim);
+    vertical-align: middle;
+  }
+
+  .critica__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .chip {
+    padding: 5px 10px;
+    border: 1px solid var(--line-strong);
+    font-size: 0.54rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--paper-dim);
+  }
+
+  a.chip:hover,
+  a.chip:focus-visible {
+    border-color: var(--red);
+    color: var(--red);
+  }
+
+  .critica__moods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 26px;
+  }
+
+  .sello {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    background: rgba(0, 0, 0, 0.25);
+    font-size: 0.82rem;
+  }
+
+  .sello small {
+    font-size: 0.5rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .sello--final {
+    border-color: rgba(184, 0, 26, 0.55);
+  }
+
+  .critica__grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+    gap: clamp(24px, 4vw, 40px);
+    align-items: start;
+    margin-top: 8px;
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+  }
+
+  .critica__main {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  /* ---------- la tira: solo enmarca el vídeo ---------- */
+
+  .tira {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
+    border: 1px solid var(--line);
+    background: #000;
+  }
+
+  .tira__rail {
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="22" height="34"><rect x="5" y="8" width="12" height="18" rx="3" fill="%23ece2c9" opacity="0.16"/></svg>');
+    background-repeat: repeat-y;
+    background-size: 22px 34px;
+  }
+
+  .tira__screen {
+    min-width: 0;
+  }
+
+  .tira__screen :global(lite-youtube) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background-size: cover;
+  }
+
+  /* ---------- programa de mano ---------- */
+
+  .programa {
+    padding: clamp(26px, 4.5vw, 52px);
+    border-left: 4px solid var(--red);
+    background: var(--paper);
+    color: #171614;
+    box-shadow: 0 30px 60px -44px rgba(0, 0, 0, 1);
+  }
+
+  .programa__eyebrow {
+    margin: 0 0 26px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(23, 22, 20, 0.22);
+    font-size: 0.54rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(23, 22, 20, 0.55);
+  }
+
+  .programa__text {
+    max-width: 64ch;
+    font-size: clamp(0.92rem, 1.05vw, 1rem);
+    line-height: 1.85;
+  }
+
+  .programa__text p {
+    margin: 0 0 1.1em;
+    white-space: pre-line;
+  }
+
+  .programa__text p:last-child {
+    margin-bottom: 0;
+  }
+
+  .programa__empty {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+    color: rgba(23, 22, 20, 0.7);
+  }
+
+  .programa__sign {
+    margin: 30px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid rgba(23, 22, 20, 0.22);
+    text-align: right;
+    font-family: "Alfa Slab One", serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--red);
+  }
+
+  /* ---------- columna lateral ---------- */
+
+  .critica__side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .side-card {
+    padding: 18px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  .side-card__title {
+    margin: 0 0 12px;
+    font-size: 0.54rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .side-movie {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 14px;
+    text-decoration: none;
+  }
+
+  .side-movie img {
+    width: 58px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border: 1px solid var(--line-strong);
+  }
+
+  .side-movie span {
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: var(--paper);
+  }
+
+  .side-movie small {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    color: var(--paper-dim);
+  }
+
+  .side-movie:hover span,
+  .side-movie:focus-visible span {
+    color: var(--red);
+  }
+
+  .side-card .lab-btn {
+    width: 100%;
+  }
+
+  .side-card__count {
+    margin: 0 0 12px;
+    font-size: 0.78rem;
+    color: var(--paper-dim);
+  }
+
+  .side-links {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .side-links a {
+    color: var(--paper-dim);
+    text-decoration: none;
+  }
+
+  .side-links a:hover,
+  .side-links a:focus-visible {
+    color: var(--red);
+  }
+
+  /* ---------- modal de comentarios ---------- */
+
+  .comments-dialog {
+    width: min(720px, calc(100vw - 32px));
+    max-height: 88dvh;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--red);
+    background: var(--ink-2);
+    color: var(--paper);
+  }
+
+  .comments-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .comments-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(3px);
+  }
+
+  .comments-dialog__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: clamp(22px, 4vw, 40px);
+  }
+
+  .comments-dialog__eyebrow {
+    margin: 0 0 8px;
+    font-size: 0.54rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .comments-dialog__title {
+    margin: 0 0 24px;
+    font-family: "Alfa Slab One", serif;
+    font-weight: 400;
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+    line-height: 1.15;
+  }
+
+  .comments {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .comments__item {
+    padding: 2px 0 2px 14px;
+    border-left: 2px solid var(--red);
+  }
+
+  .comments__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0 0 4px;
+  }
+
+  .comments__author {
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--paper);
+  }
+
+  .comments__date {
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.38);
+  }
+
+  .comments__text {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    white-space: pre-line;
+    color: var(--paper-dim);
+  }
+
+  .comments__empty {
+    margin: 0;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.82rem;
+    color: rgba(236, 226, 201, 0.5);
+  }
+
+  .comments__form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 26px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .comments__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .comments__label {
+    font-size: 0.56rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .comments__input,
+  .comments__textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(236, 226, 201, 0.22);
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .comments__textarea {
+    min-height: 110px;
+    resize: vertical;
+  }
+
+  .comments__input::placeholder,
+  .comments__textarea::placeholder {
+    color: rgba(236, 226, 201, 0.3);
+  }
+
+  .comments__input:focus-visible,
+  .comments__textarea:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 1px;
+    border-color: var(--red);
+  }
+
+  .comments__counter {
+    align-self: flex-end;
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
+    color: rgba(236, 226, 201, 0.4);
+  }
+
+  .comments__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+  }
+
+  .comments__submit {
+    padding: 12px 24px;
+    border: 2px solid var(--red);
+    background: var(--red);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.64rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .comments__submit:hover,
+  .comments__submit:focus-visible {
+    background: transparent;
+    color: var(--red);
+  }
+
+  .comments__submit:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  .comments__message {
+    margin: 0;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--paper-dim);
+  }
+
+  .comments__message.is-success {
+    color: var(--paper);
+  }
+
+  .comments__message.is-error {
+    color: var(--red);
+  }
+
+  .comments-dialog__foot {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px clamp(22px, 4vw, 40px);
+    border-top: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.4);
+  }
+
+  .comments__close {
+    padding: 10px 24px;
+    border: 2px solid var(--red);
+    background: var(--red);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .comments__close:hover,
+  .comments__close:focus-visible {
+    background: transparent;
+    color: var(--red);
+  }
+
+  .comments__close:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 900px) {
+    .critica__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .critica__side {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
+    .side-card {
+      flex: 1 1 240px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .programa {
+      padding: 22px 18px;
+    }
+
+    .critica__side {
+      flex-direction: column;
+    }
+
+    .comments-dialog {
+      width: calc(100vw - 16px);
+      max-height: 92dvh;
+    }
+
+    .comments__actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .comments__submit {
+      width: 100%;
+    }
+  }
+</style>
