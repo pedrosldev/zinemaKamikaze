@@ -1,0 +1,499 @@
+/* ============================================
+   LABORATORIO — piel compartida
+   Solo para /lab/*. No se enlaza desde la web publicada.
+   ============================================ */
+
+:root {
+  --ink: #0b0b0c;
+  --ink-2: #131316;
+  --paper: #ece2c9;
+  --paper-dim: #b9ab8c;
+  --red: #b8001a;
+  --red-soft: rgba(184, 0, 26, 0.18);
+  --line: rgba(236, 226, 201, 0.12);
+  --line-strong: rgba(236, 226, 201, 0.24);
+  --perf: 34px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+html {
+  scrollbar-color: var(--red) var(--ink-2);
+  scrollbar-width: thin;
+}
+
+::selection {
+  background: var(--red);
+  color: var(--paper);
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Special Elite", cursive;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+/* Grano de película, tenue y fijo sobre todo el laboratorio. */
+.lab-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background-image: url("/images/old_celluloid.png");
+  background-size: 420px;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+}
+
+/* Perforaciones laterales, fijas como una tira de negativo. */
+.lab-rails {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.lab-rail {
+  width: var(--perf);
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="34" height="46"><rect x="8" y="11" width="18" height="24" rx="5" fill="%23ece2c9" opacity="0.14"/></svg>');
+  background-repeat: repeat-y;
+  background-size: var(--perf) 46px;
+}
+
+.lab-rail:first-child {
+  border-right: 1px solid rgba(236, 226, 201, 0.06);
+}
+
+.lab-rail:last-child {
+  border-left: 1px solid rgba(236, 226, 201, 0.06);
+}
+
+.lab-shell {
+  position: relative;
+  z-index: 1;
+  padding: 0 clamp(18px, 6vw, 110px) 60px;
+}
+
+/* ---------- barra superior ---------- */
+
+.lab-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.lab-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: var(--red);
+  color: var(--paper);
+  font-family: "Alfa Slab One", serif;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.lab-flag {
+  margin: 0;
+  font-size: 0.56rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(236, 226, 201, 0.42);
+}
+
+.lab-top__links {
+  display: flex;
+  gap: 18px;
+  margin-left: auto;
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.lab-top__links a {
+  color: var(--paper-dim);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.lab-top__links a:hover,
+.lab-top__links a:focus-visible {
+  color: var(--red);
+}
+
+/* ---------- cabecera de sección ---------- */
+
+.lab-hero {
+  padding: clamp(38px, 8vh, 84px) 0 30px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lab-kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.58rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+.lab-kicker__n {
+  font-family: "Alfa Slab One", serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: var(--red);
+}
+
+.lab-title {
+  margin: 12px 0 14px;
+  font-family: "Alfa Slab One", serif;
+  font-weight: 400;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+}
+
+.lab-sub {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--paper-dim);
+}
+
+/* ---------- buscador ---------- */
+
+.lab-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.lab-search__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+}
+
+.lab-search__field--year {
+  flex: 0 0 120px;
+}
+
+.lab-search__field > span {
+  font-size: 0.54rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+.lab-search input,
+.lab-search select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--paper);
+  font-family: inherit;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.lab-search input::placeholder {
+  color: rgba(236, 226, 201, 0.32);
+}
+
+.lab-search input:focus-visible,
+.lab-search select:focus-visible {
+  outline: none;
+  border-color: var(--red);
+}
+
+.lab-search select option {
+  background: var(--ink-2);
+  color: var(--paper);
+}
+
+/* ---------- botones ---------- */
+
+.lab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 2px solid var(--red);
+  background: transparent;
+  color: var(--paper);
+  font-family: inherit;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.lab-btn:hover,
+.lab-btn:focus-visible {
+  background: var(--red);
+  color: var(--paper);
+}
+
+.lab-btn--solid {
+  background: var(--red);
+}
+
+.lab-btn--solid:hover,
+.lab-btn--solid:focus-visible {
+  background: transparent;
+  color: var(--red);
+}
+
+.lab-btn:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+
+/* ---------- rejilla de pósters ---------- */
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 18px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-grid li .movie-poster-container {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--ink-2);
+  box-shadow: none;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.lab-grid li:hover .movie-poster-container {
+  border-color: var(--red);
+}
+
+.lab-grid li .movie-title {
+  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.lab-grid li .movie-year {
+  color: var(--paper-dim);
+  font-size: 0.72rem;
+}
+
+/* ---------- paginación ---------- */
+
+.lab-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 46px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.lab-pager a,
+.lab-pager span {
+  min-width: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  color: var(--paper-dim);
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.lab-pager a:hover,
+.lab-pager a:focus-visible {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.lab-pager .is-current {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--paper);
+}
+
+/* ---------- estados vacíos ---------- */
+
+.lab-empty {
+  margin-top: 46px;
+  padding: 40px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.lab-empty p {
+  margin: 0 0 18px;
+  color: var(--paper-dim);
+}
+
+/* ---------- pie ---------- */
+
+.lab-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-top: clamp(50px, 9vh, 90px);
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 0.54rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(236, 226, 201, 0.38);
+}
+
+.lab-foot p {
+  margin: 0;
+}
+
+.lab-foot a {
+  color: var(--paper-dim);
+  text-decoration: none;
+}
+
+.lab-foot a:hover,
+.lab-foot a:focus-visible {
+  color: var(--red);
+}
+
+/* ---------- índice de laboratorios ---------- */
+
+.lab-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+  margin-top: 40px;
+}
+
+.lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.015);
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.lab-card:hover,
+.lab-card:focus-visible {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+
+.lab-card__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.52rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(236, 226, 201, 0.4);
+}
+
+.lab-card__status {
+  color: var(--red);
+}
+
+.lab-card__title {
+  margin: 4px 0 0;
+  font-family: "Alfa Slab One", serif;
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+.lab-card__desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--paper-dim);
+}
+
+.lab-card--off {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 900px) {
+  .lab-rails {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .lab-flag {
+    display: none;
+  }
+
+  .lab-grid {
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 20px 12px;
+  }
+
+  .lab-search__field--year {
+    flex: 1 1 120px;
+  }
+
+  .lab-btn {
+    flex: 1 1 100%;
+  }
+
+  .lab-top__links {
+    gap: 12px;
+    font-size: 0.5rem;
+  }
+}

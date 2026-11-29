@@ -1,0 +1,97 @@
+---
+import LabLayout from "../../layouts/LabLayout.astro";
+
+interface LabEntry {
+  title: string;
+  desc: string;
+  href?: string;
+  status: string;
+  n: string;
+}
+
+const entries: LabEntry[] = [
+  {
+    n: "00",
+    title: "Bobina",
+    desc: "La portada como bobina vertical de seis fotogramas, con índice de claqueta.",
+    href: "/lab/bobina",
+    status: "Listo",
+  },
+  {
+    n: "01",
+    title: "Cartel",
+    desc: "El cartel de la película en curso y su ficha de taquilla.",
+    href: "/lab/cartel",
+    status: "Listo",
+  },
+  {
+    n: "02",
+    title: "Catálogo",
+    desc: "Rejilla de pósters, búsqueda por título y año, y paginación.",
+    href: "/lab/catalogo",
+    status: "Nuevo",
+  },
+  {
+    n: "03",
+    title: "Ficha",
+    desc: "Póster, sinopsis, datos e historial de críticas de una película.",
+    status: "Pendiente",
+  },
+  {
+    n: "04",
+    title: "Crítica",
+    desc: "Lectura larga, pestañas de texto y vídeo, moods y comentarios.",
+    status: "Pendiente",
+  },
+  {
+    n: "05",
+    title: "Vibes",
+    desc: "Etiquetas de vibe y listado de películas agrupadas.",
+    status: "Pendiente",
+  },
+  {
+    n: "06",
+    title: "404",
+    desc: "El fotograma perdido, con vuelta a la bobina.",
+    status: "Pendiente",
+  },
+];
+---
+
+<LabLayout title="Laboratorio · Zinema Kamikaze" section="índice">
+  <main>
+    <section class="lab-hero">
+      <p class="lab-kicker"><span class="lab-kicker__n">ZK</span> Cuarto de máquinas</p>
+      <h1 class="lab-title">LABORATORIO</h1>
+      <p class="lab-sub">
+        Pruebas de rediseño sobre datos reales. Cada página es una propuesta
+        independiente: nada de lo que hay aquí está en la web publicada ni se
+        enlaza desde ella.
+      </p>
+    </section>
+
+    <div class="lab-cards">
+      {entries.map((entry) =>
+        entry.href ? (
+          <a class="lab-card" href={entry.href}>
+            <p class="lab-card__meta">
+              <span>{entry.n}</span>
+              <span class="lab-card__status">{entry.status}</span>
+            </p>
+            <h2 class="lab-card__title">{entry.title}</h2>
+            <p class="lab-card__desc">{entry.desc}</p>
+          </a>
+        ) : (
+          <div class="lab-card lab-card--off">
+            <p class="lab-card__meta">
+              <span>{entry.n}</span>
+              <span>{entry.status}</span>
+            </p>
+            <h2 class="lab-card__title">{entry.title}</h2>
+            <p class="lab-card__desc">{entry.desc}</p>
+          </div>
+        )
+      )}
+    </div>
+  </main>
+</LabLayout>

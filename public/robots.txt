@@ -3,6 +3,7 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /server/
+Disallow: /lab/
 
 # Rastreador de OpenAI. Recorre el catálogo entero y cada ficha consume CPU
 # del plan gratuito; las críticas y el catálogo siguen accesibles.
