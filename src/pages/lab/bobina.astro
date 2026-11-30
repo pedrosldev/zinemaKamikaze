@@ -650,6 +650,119 @@ const frames = [
         outline-offset: 3px;
       }
 
+      /* ---------- el cartel en popup ---------- */
+
+      .cartel {
+        width: min(540px, calc(100vw - 32px));
+        max-height: min(92dvh, 920px);
+        margin: auto;
+        padding: 0;
+        border: 2px solid var(--red);
+        background-color: #131110;
+        background-image:
+          linear-gradient(155deg, rgba(38, 30, 20, 0.5), rgba(10, 9, 8, 0.8)),
+          url("/images/old_celluloid.png");
+        background-size: cover, 420px;
+        background-blend-mode: normal, overlay;
+        color: var(--paper);
+        overflow: hidden;
+        box-shadow: 0 40px 90px -30px #000;
+      }
+
+      .cartel[open] {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .cartel::backdrop {
+        background: rgba(4, 4, 5, 0.86);
+        backdrop-filter: blur(6px);
+      }
+
+      .cartel__scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: clamp(20px, 4vw, 34px);
+        text-align: center;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(236, 226, 201, 0.25) transparent;
+      }
+
+      .cartel__frame {
+        width: min(268px, 62vw);
+        margin: 16px auto 24px;
+        padding: 10px;
+        background: linear-gradient(135deg, #6b4a2f 0%, #3d2917 45%, #241708 100%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 226, 180, 0.28),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.9),
+          0 0 0 1px #120c06,
+          0 22px 40px -18px rgba(0, 0, 0, 0.9);
+        transform: rotate(-0.4deg);
+      }
+
+      .cartel__mat {
+        padding: 9px;
+        background: linear-gradient(180deg, #f2e9d4 0%, var(--paper) 55%, #e0d3b3 100%);
+        box-shadow: inset 0 0 0 1px rgba(90, 70, 40, 0.35);
+      }
+
+      .cartel__poster {
+        position: relative;
+        aspect-ratio: 2 / 3;
+        overflow: hidden;
+        background: #0d0b09;
+      }
+
+      .cartel__poster img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .cartel__ribbon {
+        position: absolute;
+        left: 50%;
+        bottom: 8%;
+        translate: -50% 0;
+        padding: 0.32em 0.8em;
+        background: #8f2f24;
+        color: #f4ecd8;
+        font-size: 0.5rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        rotate: -1.5deg;
+      }
+
+      .cartel__caption h2 {
+        margin: 0;
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: clamp(1.15rem, 3.5vw, 1.65rem);
+        line-height: 1.06;
+      }
+
+      .cartel__caption p {
+        margin: 8px 0 0;
+        font-size: 0.58rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .cartel__note {
+        max-width: 42ch;
+        margin: 14px auto 0 !important;
+        font-size: 0.64rem !important;
+        line-height: 1.6;
+        letter-spacing: 0.04em !important;
+        text-transform: none !important;
+        color: rgba(236, 226, 201, 0.42) !important;
+      }
+
       /* ---------- libro de visitas (comentarios de expectativas) ---------- */
 
       .comments__list {
@@ -850,6 +963,44 @@ const frames = [
         inset: 0;
         background: linear-gradient(115deg, rgba(255, 255, 255, 0.08), transparent 40%);
         pointer-events: none;
+      }
+
+      /* El póster del 01 abre el cartel en un popup. */
+      .movie__poster-open {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: zoom-in;
+      }
+
+      .movie__poster-open span {
+        width: 100%;
+        padding: 9px 10px;
+        background: rgba(11, 11, 12, 0.82);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.54rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      .movie__poster:hover .movie__poster-open span,
+      .movie__poster-open:focus-visible span {
+        opacity: 1;
+      }
+
+      .movie__poster-open:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 3px;
       }
 
       .movie__info {
@@ -1428,6 +1579,14 @@ const frames = [
                       width="500"
                       height="750"
                     />
+                    <button
+                      type="button"
+                      class="movie__poster-open"
+                      data-cartel-open
+                      aria-label={`Abrir el cartel de ${latestMovie.title}`}
+                    >
+                      <span>Ver cartel</span>
+                    </button>
                   </figure>
 
                   <div class="movie__info">
@@ -1549,7 +1708,7 @@ const frames = [
               <ul class="grid">
                 {reviewedMovies.slice(0, 6).map((movie) => (
                   <li>
-                    <a class="card" href={`/reviews/${movie.id}`}>
+                    <a class="card" href={`/lab/critica/${movie.id}`}>
                       <img
                         src={
                           movie.poster_url
@@ -1626,13 +1785,13 @@ const frames = [
               y su crítica. Si buscas algo concreto, también hay buscador.
             </p>
             <div class="hero__ask">
-              <a href="/catalog">Abrir el listado</a>
-              <a href="/catalog/search">Buscar una película</a>
+              <a href="/lab/catalogo">Abrir el listado</a>
+              <a href="/lab/catalogo">Buscar una película</a>
             </div>
 
             <div class="colophon">
               <p>Zinema Kamikaze · laboratorio de diseño</p>
-              <p><a href="/">← Portada real</a> · <a href="/lab/cartel">Laboratorio del cartel</a></p>
+              <p><a href="/">← Portada real</a> · <a href="/lab">Índice del laboratorio</a></p>
             </div>
           </div>
           <div class="perf perf--r" aria-hidden="true"></div>
@@ -1782,6 +1941,50 @@ const frames = [
       </dialog>
     )}
 
+    {latestMovie && (
+      <dialog class="cartel" id="cartel" aria-labelledby="cartel-title">
+        <div class="cartel__scroll">
+          <p class="about__eyebrow">Cartel · fotograma 01</p>
+
+          <div class="cartel__frame">
+            <div class="cartel__mat">
+              <div class="cartel__poster">
+                <img
+                  src={posterUrl}
+                  alt={`Cartel de ${latestMovie.title}`}
+                  width="500"
+                  height="750"
+                />
+                <span class="cartel__ribbon">Crítica en camino</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cartel__caption">
+            <h2 id="cartel-title">
+              {latestMovie.title}
+              {latestMovie.year && ` (${latestMovie.year})`}
+            </h2>
+            <p>
+              Elegida por {latestMovie.selected_by || "Anónimo"}
+              {watchedLabel ? ` · ${watchedLabel}` : ""}
+            </p>
+            <p class="cartel__note">
+              El cartel no es una sección aparte: se abre desde el póster de
+              «La sesión». Cuando la crítica esté publicada, aquí mismo
+              aparecerá el enlace para leerla.
+            </p>
+          </div>
+        </div>
+
+        <div class="about__foot">
+          <button type="button" class="about__close" data-cartel-close>
+            Cerrar
+          </button>
+        </div>
+      </dialog>
+    )}
+
     <template id="comment-item-template">
       <li class="comments__item">
         <p class="comments__meta">
@@ -1846,6 +2049,23 @@ const frames = [
 
         about.addEventListener("click", (event) => {
           if (event.target === about) about.close();
+        });
+      }
+
+      // El cartel: se abre desde el póster del fotograma 01.
+      const cartel = document.getElementById("cartel") as HTMLDialogElement | null;
+
+      if (cartel) {
+        document.querySelectorAll<HTMLButtonElement>("[data-cartel-open]").forEach((button) => {
+          button.addEventListener("click", () => cartel.showModal());
+        });
+
+        document.querySelectorAll<HTMLButtonElement>("[data-cartel-close]").forEach((button) => {
+          button.addEventListener("click", () => cartel.close());
+        });
+
+        cartel.addEventListener("click", (event) => {
+          if (event.target === cartel) cartel.close();
         });
       }
 

@@ -65,7 +65,7 @@ const backdropUrl = movieInfo.poster_path
           <a class="lab-btn" href="/lab/catalogo">← Volver a la cartelera</a>
           {
             hasReviews && (
-              <a class="lab-btn lab-btn--solid" href={`/reviews/${reviews[0].id}`}>
+              <a class="lab-btn lab-btn--solid" href={`/lab/critica/${reviews[0].id}`}>
                 Leer la crítica →
               </a>
             )
@@ -138,7 +138,7 @@ const backdropUrl = movieInfo.poster_path
                   )}
 
                   {review.youtube_id && (
-                    <a class="visionado__video" href={`/reviews/${review.id}`}>
+                    <a class="visionado__video" href={`/lab/critica/${review.id}`}>
                       <img
                         src={`https://i.ytimg.com/vi/${review.youtube_id}/hqdefault.jpg`}
                         alt=""
@@ -150,7 +150,7 @@ const backdropUrl = movieInfo.poster_path
 
                   {excerpt && <p class="visionado__excerpt">{excerpt}</p>}
 
-                  <a class="lab-btn" href={`/reviews/${review.id}`}>
+                  <a class="lab-btn" href={`/lab/critica/${review.id}`}>
                     Leer la crítica completa →
                   </a>
                 </li>

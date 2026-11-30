@@ -113,7 +113,7 @@ const summary = isFiltering
     {movies.length > 0 ? (
       <ul class="lab-grid">
         {movies.map((movie) => (
-          <MovieCard movie={movie} />
+          <MovieCard movie={movie} href={`/lab/ficha/${movie.id}`} />
         ))}
       </ul>
     ) : (
