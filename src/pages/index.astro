@@ -1,19 +1,2268 @@
 ---
-import Principal from '../components/Principal.astro';
-import Layout from '../layouts/Layout.astro';
+/**
+ * Portada: bobina vertical de seis fotogramas.
+ *
+ *  - Índice fijo (claqueta) a la izquierda; la bobina scrollea a la derecha.
+ *  - Un fotograma por pantalla, con perforaciones a ambos lados.
+ *  - La taquilla y la película en curso comparten el fotograma 01.
+ *  - Datos reales de la base de datos, en modo lectura.
+ *
+ * El rojo de marca (#b8001a) queda en los números, la claqueta, los sellos y
+ * la línea que separa índice y bobina.
+ */
+import {
+  getAllVibes,
+  getLatestMovie,
+  getExpectationCommentsByFilmId,
+  getReviewedMovies,
+  getOpenSelection,
+} from "../lib/db";
+import { getMoodConfig } from "../lib/moodMapper";
+import { moodSequences, defaultSequence } from "../config/moodSequences";
+import ExpectationStrip from "../components/ExpectationStrip.astro";
+import MovieSelector from "../components/MovieSelector.astro";
+
+const vibes = await getAllVibes();
+const latestMovie = await getLatestMovie();
+const isViewingPeriod = latestMovie?.viewing_period ?? false;
+const expectationMood: string | null = latestMovie?.expectation_mood || null;
+const expectationComments =
+  latestMovie && isViewingPeriod
+    ? await getExpectationCommentsByFilmId(latestMovie.film_id)
+    : [];
+// Se piden siempre: sirven para ver el fotograma de críticas
+// aunque la portada las oculte durante el periodo de visionado.
+const reviewedMovies = await getReviewedMovies();
+// Hay bases con una vibe vacía; en la portada sobra.
+const vibeList = vibes.filter((vibe) => String(vibe ?? "").trim() !== "");
+const taquillaOpen = !isViewingPeriod && (await getOpenSelection()) !== null;
+
+// La taquilla y la película son estados excluyentes: o hay ronda abierta, o hay
+// una película en proceso, o no hay función. Un solo fotograma cuenta los tres.
+const sessionState = taquillaOpen
+  ? "open"
+  : isViewingPeriod && latestMovie
+    ? "film"
+    : "closed";
+const sessionTitle =
+  sessionState === "open"
+    ? "Taquilla"
+    : sessionState === "film"
+      ? "La película"
+      : "Sin función";
+
+const moodInfo = expectationMood ? getMoodConfig(expectationMood, "expectation") : null;
+
+// La reacción de la película en cartel: la misma secuencia que reproduce la portada.
+const currentSequence =
+  expectationMood && moodSequences[expectationMood]
+    ? moodSequences[expectationMood]
+    : defaultSequence;
+
+// watched_date puede llegar como Date (driver) o como "YYYY-MM-DD".
+const watchedLabel = (() => {
+  const raw = latestMovie?.watched_date;
+  if (!raw) return "";
+  const iso = (raw instanceof Date ? raw.toISOString() : String(raw)).slice(0, 10);
+  const [y, m, d] = iso.split("-");
+  if (!y || !m || !d) return "";
+  return `${d}/${m}/${y}`;
+})();
+const posterUrl = latestMovie?.poster_url
+  ? `https://image.tmdb.org/t/p/w500${latestMovie.poster_url}`
+  : "/images/noImg.png";
+
+const frames = [
+  { id: "portada", n: "00", title: "Portada", live: false },
+  { id: "sesion", n: "01", title: sessionTitle, live: sessionState === "open" },
+  { id: "reacciones", n: "02", title: "Reacciones", live: false },
+  { id: "criticas", n: "03", title: "Críticas", live: false },
+  { id: "vibes", n: "04", title: "Vibes", live: false },
+  { id: "cartelera", n: "05", title: "Cartelera", live: false },
+];
 ---
 
-<Layout title="Zinema Kamikaze">
-  <Fragment slot="head">
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Críticas de cine escritas sin pedir permiso. Una película, una entrada, una opinión que no se puede devolver."
+    />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Zinema Kamikaze" />
+    <meta property="og:title" content="Zinema Kamikaze" />
+    <meta
+      property="og:description"
+      content="Críticas de cine escritas sin pedir permiso. Una película, una entrada, una opinión que no se puede devolver."
+    />
+
+    <title>Zinema Kamikaze</title>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preconnect" href="https://image.tmdb.org" />
+    <link rel="dns-prefetch" href="https://image.tmdb.org" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Special+Elite&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles/Principal.css?v=2.5" />
     <link rel="stylesheet" href="/styles/MovieSelector.css?v=2.2" />
-  </Fragment>
+    <script
+      is:inline
+      src="https://cdn.jsdelivr.net/npm/@tsparticles/confetti@3.0.3/tsparticles.confetti.bundle.min.js"
+    ></script>
+    <style>
+      :root {
+        --ink: #0b0b0c;
+        --ink-2: #131316;
+        --paper: #ece2c9;
+        --paper-dim: #b9ab8c;
+        --red: #b8001a;
+        --red-soft: rgba(184, 0, 26, 0.18);
+        --line: rgba(236, 226, 201, 0.12);
+        --perf: 34px;
+      }
 
-  <Principal />
-</Layout>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+
+      body {
+        background: var(--ink);
+        color: var(--paper);
+        font-family: "Special Elite", cursive;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Grano de película, tenue y fijo sobre toda la bobina. */
+      .grain {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        pointer-events: none;
+        background-image: url("/images/old_celluloid.png");
+        background-size: 420px;
+        opacity: 0.05;
+        mix-blend-mode: overlay;
+      }
+
+      /* ============================================================
+         ESTRUCTURA: claqueta fija + bobina que scrollea
+         ============================================================ */
+
+      .shell {
+        display: grid;
+        grid-template-columns: clamp(168px, 15vw, 232px) 1fr;
+        height: 100dvh;
+        overflow: hidden;
+      }
+
+      /* ---------- claqueta / índice ---------- */
+
+      .clapper {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        padding: 26px 20px 20px;
+        background: var(--ink-2);
+        border-right: 2px solid var(--red);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(236, 226, 201, 0.2) transparent;
+      }
+
+      .clapper::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+
+      .clapper::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      .clapper::-webkit-scrollbar-thumb {
+        background: rgba(236, 226, 201, 0.18);
+      }
+
+      .clapper__brand {
+        margin: 0;
+        width: 46px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        background: var(--red);
+        color: var(--paper);
+        font-family: "Alfa Slab One", serif;
+        font-size: 1.15rem;
+        letter-spacing: 0.02em;
+      }
+
+      .clapper__meta {
+        margin: 0;
+        font-size: 0.58rem;
+        line-height: 1.7;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .clapper__nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 4px;
+      }
+
+      .clapper__link {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding: 8px 10px 8px 8px;
+        border-left: 3px solid transparent;
+        color: var(--paper-dim);
+        text-decoration: none;
+        font-size: 0.64rem;
+        line-height: 1.35;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        transition:
+          color 0.2s ease,
+          border-color 0.2s ease,
+          background-color 0.2s ease;
+      }
+
+      .clapper__link:hover,
+      .clapper__link:focus-visible {
+        color: var(--paper);
+        background: rgba(236, 226, 201, 0.05);
+      }
+
+      .clapper__link:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 2px;
+      }
+
+      .clapper__link[aria-current="true"] {
+        color: var(--paper);
+        border-left-color: var(--red);
+        background: var(--red-soft);
+      }
+
+      .clapper__n {
+        font-family: "Alfa Slab One", serif;
+        font-size: 0.78rem;
+        color: var(--red);
+        letter-spacing: 0.04em;
+      }
+
+      .clapper__live {
+        width: 6px;
+        height: 6px;
+        margin-left: auto;
+        border-radius: 50%;
+        background: var(--red);
+        box-shadow: 0 0 0 3px rgba(184, 0, 26, 0.18);
+        flex: none;
+        align-self: center;
+      }
+
+      .clapper__foot {
+        margin: auto 0 0;
+        font-size: 0.55rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.35);
+      }
+
+      /* ---------- bobina ---------- */
+
+      .reel {
+        position: relative;
+        overflow-y: auto;
+        scroll-snap-type: y proximity;
+        scroll-behavior: smooth;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(236, 226, 201, 0.22) transparent;
+        background:
+          radial-gradient(120% 80% at 50% 0%, rgba(255, 240, 210, 0.04), transparent 60%),
+          var(--ink);
+      }
+
+      .reel::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      .reel::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      .reel::-webkit-scrollbar-thumb {
+        background: rgba(236, 226, 201, 0.18);
+      }
+
+      .frame {
+        display: grid;
+        grid-template-columns: var(--perf) 1fr var(--perf);
+        min-height: 100%;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+        border-bottom: 1px solid var(--line);
+        opacity: 0.62;
+        transition: opacity 0.45s ease;
+      }
+
+      .frame.is-active {
+        opacity: 1;
+      }
+
+      /* perforaciones: SVG repetido, nítido a cualquier tamaño */
+      .perf {
+        background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="34" height="46"><rect x="8" y="11" width="18" height="24" rx="5" fill="%23ece2c9" opacity="0.14"/></svg>');
+        background-repeat: repeat-y;
+        background-size: var(--perf) 46px;
+        box-shadow:
+          inset -8px 0 14px -10px rgba(0, 0, 0, 0.9),
+          inset 8px 0 14px -10px rgba(0, 0, 0, 0.9);
+      }
+
+      .perf--l {
+        border-right: 1px solid rgba(236, 226, 201, 0.06);
+      }
+
+      .perf--r {
+        border-left: 1px solid rgba(236, 226, 201, 0.06);
+      }
+
+      .frame__body {
+        padding: clamp(28px, 6vh, 72px) clamp(22px, 5vw, 76px);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: clamp(14px, 2.4vh, 26px);
+      }
+
+      /* ---------- piezas comunes ---------- */
+
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0;
+        font-size: 0.6rem;
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .kicker__n {
+        font-family: "Alfa Slab One", serif;
+        font-size: 0.95rem;
+        letter-spacing: 0.04em;
+        color: var(--red);
+      }
+
+      .kicker__rule {
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(to right, var(--red), transparent);
+      }
+
+      .display {
+        margin: 0;
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        line-height: 0.96;
+        letter-spacing: 0.01em;
+        font-size: clamp(2.1rem, 5.6vw, 4.4rem);
+        text-wrap: balance;
+      }
+
+      .lead {
+        margin: 0;
+        max-width: 46ch;
+        font-size: clamp(0.82rem, 1.15vw, 1rem);
+        line-height: 1.6;
+        color: var(--paper-dim);
+      }
+
+      .stamp {
+        display: inline-block;
+        align-self: flex-start;
+        padding: 0.28em 0.7em;
+        border: 2px solid var(--red);
+        color: var(--red);
+        font-size: 0.62rem;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        rotate: -2deg;
+      }
+
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        align-self: flex-start;
+        padding: 0.7em 1.2em 0.65em;
+        border: 1px solid var(--paper);
+        color: var(--paper);
+        text-decoration: none;
+        font-size: 0.66rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease,
+          border-color 0.2s ease;
+      }
+
+      .cta:hover,
+      .cta:focus-visible {
+        background: var(--red);
+        border-color: var(--red);
+        color: var(--paper);
+      }
+
+      .cta:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 3px;
+      }
+
+      .cta--red {
+        border-color: var(--red);
+        background: var(--red);
+      }
+
+      .cta--red:hover,
+      .cta--red:focus-visible {
+        background: transparent;
+        color: var(--red);
+      }
+
+      /* ---------- la taquilla dentro del fotograma 01 ---------- */
+
+      .ticket {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        width: min(380px, 100%);
+        margin-top: 6px;
+      }
+
+      .ticket__label {
+        font-size: 0.56rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.5);
+      }
+
+      .ticket__input {
+        width: 100%;
+        padding: 11px 12px;
+        border: 1px solid var(--line);
+        background: rgba(0, 0, 0, 0.3);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.8rem;
+      }
+
+      .ticket__input::placeholder {
+        color: rgba(236, 226, 201, 0.3);
+      }
+
+      .ticket__input:focus-visible {
+        outline: none;
+        border-color: var(--red);
+      }
+
+      .ticket .cta {
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      .token-message {
+        margin: 0;
+        min-height: 1.2em;
+        font-size: 0.6rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.55);
+      }
+
+      .token-success {
+        color: var(--paper);
+      }
+
+      .token-error {
+        color: var(--red);
+      }
+
+      .empty {
+        margin: 0;
+        font-size: 0.78rem;
+        letter-spacing: 0.1em;
+        color: rgba(236, 226, 201, 0.45);
+        text-transform: uppercase;
+      }
+
+      /* ============================================================
+         FOTOGRAMA 00 — portada
+         ============================================================ */
+
+      .hero {
+        gap: clamp(18px, 3vh, 30px);
+      }
+
+      .hero .display {
+        font-size: clamp(2.4rem, 7vw, 5.6rem);
+      }
+
+      .hero__ask {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 14px;
+      }
+
+      .hero__ask a {
+        color: var(--paper);
+        text-decoration: none;
+        border-bottom: 2px solid var(--red);
+        padding-bottom: 2px;
+        font-size: clamp(0.8rem, 1.2vw, 0.95rem);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .hero__ask a:hover,
+      .hero__ask a:focus-visible {
+        color: var(--red);
+      }
+
+      .hero__meta {
+        margin: 0;
+        font-size: 0.58rem;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.4);
+      }
+
+      /* Programa de mano: disparador discreto en la portada. */
+      .about-open {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 14px;
+        border: 1px dashed rgba(236, 226, 201, 0.25);
+        background: transparent;
+        color: var(--paper-dim);
+        font-family: inherit;
+        font-size: 0.62rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          color 0.2s ease,
+          border-color 0.2s ease,
+          background-color 0.2s ease;
+      }
+
+      .about-open::before {
+        content: "+";
+        font-family: "Alfa Slab One", serif;
+        font-size: 0.95rem;
+        line-height: 1;
+        color: var(--red);
+      }
+
+      .about-open:hover,
+      .about-open:focus-visible {
+        color: var(--paper);
+        border-color: var(--red);
+        background: rgba(236, 226, 201, 0.05);
+      }
+
+      .about-open:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 3px;
+      }
+
+      /* ---------- programa de mano (modal) ---------- */
+
+      .about {
+        width: min(680px, calc(100vw - 32px));
+        max-height: min(90dvh, 760px);
+        margin: auto;
+        padding: 0;
+        border: 2px solid var(--red);
+        background-color: #131110;
+        background-image:
+          linear-gradient(155deg, rgba(38, 30, 20, 0.55), rgba(10, 9, 8, 0.75)),
+          url("/images/old_celluloid.png");
+        background-size: cover, 420px;
+        background-blend-mode: normal, overlay;
+        color: var(--paper);
+        overflow: hidden;
+        box-shadow: 0 40px 90px -30px #000;
+      }
+
+      .about[open] {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .about__scroll {
+        min-height: 0;
+        overflow-y: auto;
+        padding: clamp(24px, 4vw, 44px);
+        scrollbar-width: thin;
+        scrollbar-color: rgba(236, 226, 201, 0.25) transparent;
+      }
+
+      .about::backdrop {
+        background: rgba(4, 4, 5, 0.84);
+        backdrop-filter: blur(6px);
+      }
+
+      .about__eyebrow {
+        margin: 0;
+        font-size: 0.56rem;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .about__title {
+        margin: 10px 0 22px;
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: clamp(1.5rem, 4vw, 2.3rem);
+        line-height: 1;
+        color: var(--paper);
+      }
+
+      .about__body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        font-size: 0.92rem;
+        line-height: 1.65;
+        color: var(--paper-dim);
+      }
+
+      .about__body p {
+        margin: 0;
+      }
+
+      .about__body strong {
+        color: var(--paper);
+      }
+
+      .about__legal {
+        margin: 24px 0 0;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        font-size: 0.6rem;
+        line-height: 1.45;
+        letter-spacing: 0.06em;
+        color: rgba(236, 226, 201, 0.38);
+      }
+
+      .about__foot {
+        flex: none;
+        display: flex;
+        justify-content: flex-end;
+        padding: 14px clamp(24px, 4vw, 44px) clamp(24px, 4vw, 44px);
+        border-top: 1px solid var(--line);
+        background: rgba(10, 9, 8, 0.55);
+      }
+
+      .about__close {
+        padding: 12px 28px;
+        border: 2px solid var(--red);
+        background: var(--red);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.66rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      .about__close:hover,
+      .about__close:focus-visible {
+        background: transparent;
+        color: var(--red);
+      }
+
+      .about__close:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 3px;
+      }
+
+      /* ---------- el cartel en popup ---------- */
+
+      .cartel {
+        width: min(540px, calc(100vw - 32px));
+        max-height: min(92dvh, 920px);
+        margin: auto;
+        padding: 0;
+        border: 2px solid var(--red);
+        background-color: #131110;
+        background-image:
+          linear-gradient(155deg, rgba(38, 30, 20, 0.5), rgba(10, 9, 8, 0.8)),
+          url("/images/old_celluloid.png");
+        background-size: cover, 420px;
+        background-blend-mode: normal, overlay;
+        color: var(--paper);
+        overflow: hidden;
+        box-shadow: 0 40px 90px -30px #000;
+      }
+
+      .cartel[open] {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .cartel::backdrop {
+        background: rgba(4, 4, 5, 0.86);
+        backdrop-filter: blur(6px);
+      }
+
+      .cartel__scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: clamp(20px, 4vw, 34px);
+        text-align: center;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(236, 226, 201, 0.25) transparent;
+      }
+
+      .cartel__frame {
+        width: min(268px, 62vw);
+        margin: 16px auto 24px;
+        padding: 10px;
+        background: linear-gradient(135deg, #6b4a2f 0%, #3d2917 45%, #241708 100%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 226, 180, 0.28),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.9),
+          0 0 0 1px #120c06,
+          0 22px 40px -18px rgba(0, 0, 0, 0.9);
+        transform: rotate(-0.4deg);
+      }
+
+      .cartel__mat {
+        padding: 9px;
+        background: linear-gradient(180deg, #f2e9d4 0%, var(--paper) 55%, #e0d3b3 100%);
+        box-shadow: inset 0 0 0 1px rgba(90, 70, 40, 0.35);
+      }
+
+      .cartel__poster {
+        position: relative;
+        aspect-ratio: 2 / 3;
+        overflow: hidden;
+        background: #0d0b09;
+      }
+
+      .cartel__poster img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .cartel__ribbon {
+        position: absolute;
+        left: 50%;
+        bottom: 8%;
+        translate: -50% 0;
+        padding: 0.32em 0.8em;
+        background: #8f2f24;
+        color: #f4ecd8;
+        font-size: 0.5rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        rotate: -1.5deg;
+      }
+
+      .cartel__caption h2 {
+        margin: 0;
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: clamp(1.15rem, 3.5vw, 1.65rem);
+        line-height: 1.06;
+      }
+
+      .cartel__caption p {
+        margin: 8px 0 0;
+        font-size: 0.58rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .cartel__note {
+        max-width: 42ch;
+        margin: 14px auto 0 !important;
+        font-size: 0.64rem !important;
+        line-height: 1.6;
+        letter-spacing: 0.04em !important;
+        text-transform: none !important;
+        color: rgba(236, 226, 201, 0.42) !important;
+      }
+
+      /* ---------- libro de visitas (comentarios de expectativas) ---------- */
+
+      .comments__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .comments__item {
+        padding: 2px 0 2px 14px;
+        border-left: 2px solid var(--red);
+      }
+
+      .comments__meta {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        margin: 0 0 4px;
+      }
+
+      .comments__author {
+        color: var(--paper);
+        font-size: 0.62rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .comments__date {
+        color: rgba(236, 226, 201, 0.38);
+        font-size: 0.56rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .comments__text {
+        margin: 0;
+        color: var(--paper-dim);
+        font-size: 0.84rem;
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+
+      .comments__empty {
+        margin: 0;
+        padding: 14px 0;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        color: rgba(236, 226, 201, 0.5);
+        font-size: 0.82rem;
+      }
+
+      .comments__form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 26px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+      }
+
+      .comments__title {
+        margin: 0;
+        color: var(--paper);
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: 1.05rem;
+        letter-spacing: 0.02em;
+      }
+
+      .comments__field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .comments__label {
+        font-size: 0.56rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .comments__input,
+      .comments__textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid rgba(236, 226, 201, 0.22);
+        background: rgba(0, 0, 0, 0.25);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.82rem;
+        line-height: 1.5;
+      }
+
+      .comments__textarea {
+        min-height: 110px;
+        resize: vertical;
+      }
+
+      .comments__input::placeholder,
+      .comments__textarea::placeholder {
+        color: rgba(236, 226, 201, 0.3);
+      }
+
+      .comments__input:focus-visible,
+      .comments__textarea:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 1px;
+        border-color: var(--red);
+      }
+
+      .comments__counter {
+        align-self: flex-end;
+        font-size: 0.56rem;
+        letter-spacing: 0.1em;
+        color: rgba(236, 226, 201, 0.4);
+      }
+
+      .comments__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 18px;
+      }
+
+      .comments__submit {
+        padding: 12px 24px;
+        border: 2px solid var(--red);
+        background: var(--red);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.64rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      .comments__submit:hover,
+      .comments__submit:focus-visible {
+        background: transparent;
+        color: var(--red);
+      }
+
+      .comments__submit:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 3px;
+      }
+
+      .comments__message {
+        margin: 0;
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        color: var(--paper-dim);
+      }
+
+      .comments__message.is-success {
+        color: var(--paper);
+      }
+
+      .comments__message.is-error {
+        color: var(--red);
+      }
+
+      /* ============================================================
+         FOTOGRAMA 01 — la sesión
+         ============================================================ */
+
+      .movie {
+        display: grid;
+        grid-template-columns: minmax(140px, 220px) 1fr;
+        gap: clamp(20px, 3.5vw, 48px);
+        align-items: start;
+      }
+
+      .movie__poster {
+        position: relative;
+        border: 1px solid rgba(236, 226, 201, 0.2);
+        background: #0d0b09;
+        box-shadow: 0 24px 44px -26px rgba(0, 0, 0, 0.9);
+      }
+
+      .movie__poster img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .movie__poster::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(115deg, rgba(255, 255, 255, 0.08), transparent 40%);
+        pointer-events: none;
+      }
+
+      /* El póster del 01 abre el cartel en un popup. */
+      .movie__poster-open {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: zoom-in;
+      }
+
+      .movie__poster-open span {
+        width: 100%;
+        padding: 9px 10px;
+        background: rgba(11, 11, 12, 0.82);
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.54rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      .movie__poster:hover .movie__poster-open span,
+      .movie__poster-open:focus-visible span {
+        opacity: 1;
+      }
+
+      .movie__poster-open:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 3px;
+      }
+
+      .movie__info {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+        max-width: 68ch;
+      }
+
+      .movie__title {
+        margin: 0;
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: clamp(1.4rem, 2.6vw, 2.3rem);
+        line-height: 1.02;
+      }
+
+      .movie__year {
+        margin: 0;
+        font-size: 0.68rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .movie__lead {
+        margin: 0;
+        max-width: 46ch;
+        font-size: 0.8rem;
+        line-height: 1.55;
+        color: var(--paper-dim);
+      }
+
+      .expect {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 10px;
+        padding-top: 6px;
+        border-top: 1px solid var(--line);
+      }
+
+      .expect__label {
+        font-size: 0.58rem;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .expect__value {
+        font-family: "Alfa Slab One", serif;
+        font-size: clamp(1rem, 1.7vw, 1.35rem);
+        color: var(--paper);
+      }
+
+      .expect__value--empty {
+        font-family: "Special Elite", cursive;
+        font-size: 0.8rem;
+        color: rgba(236, 226, 201, 0.5);
+      }
+
+      .voices {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .voices[hidden] {
+        display: none;
+      }
+
+      .voices li {
+        padding-left: 12px;
+        border-left: 2px solid var(--red);
+        font-size: 0.78rem;
+        line-height: 1.5;
+        color: var(--paper-dim);
+      }
+
+      .voices strong {
+        display: block;
+        color: var(--paper);
+        font-size: 0.62rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        margin-bottom: 2px;
+      }
+
+      .expectation-open {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 2px solid var(--red);
+        background: transparent;
+        color: var(--paper);
+        font-family: inherit;
+        font-size: 0.64rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
+
+      .expectation-open:hover,
+      .expectation-open:focus-visible {
+        background: var(--red);
+        color: var(--paper);
+      }
+
+      .expectation-open:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 3px;
+      }
+
+      /* ============================================================
+         FOTOGRAMA 02 — reacciones (la reacción de la película)
+         ============================================================ */
+
+      .screen {
+        position: relative;
+        width: 100%;
+        min-height: clamp(300px, 52vh, 560px);
+        border: 1px solid rgba(236, 226, 201, 0.16);
+        background: #05070c;
+        overflow: hidden;
+        box-shadow: 0 26px 50px -30px rgba(0, 0, 0, 0.9);
+      }
+
+      .screen__caption {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 3;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        padding: 18px 20px;
+      }
+
+      .screen__label {
+        font-size: 0.56rem;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.6);
+      }
+
+      .screen__mood {
+        font-family: "Alfa Slab One", serif;
+        font-weight: 400;
+        font-size: clamp(1rem, 1.7vw, 1.4rem);
+        color: var(--paper);
+      }
+
+      .screen__desc {
+        flex-basis: 100%;
+        font-size: 0.68rem;
+        letter-spacing: 0.04em;
+        color: rgba(236, 226, 201, 0.55);
+      }
+
+      /* ============================================================
+         FOTOGRAMA 03 — críticas
+         ============================================================ */
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: clamp(12px, 1.8vw, 22px);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        color: var(--paper);
+        text-decoration: none;
+      }
+
+      .card img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+        border: 1px solid rgba(236, 226, 201, 0.16);
+        filter: saturate(0.92) contrast(1.02);
+        transition:
+          border-color 0.2s ease,
+          filter 0.2s ease;
+      }
+
+      .card:hover img,
+      .card:focus-visible img {
+        border-color: var(--red);
+        filter: saturate(1.05) contrast(1.05);
+      }
+
+      .card:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 3px;
+      }
+
+      .card__title {
+        font-size: 0.68rem;
+        line-height: 1.3;
+        letter-spacing: 0.06em;
+      }
+
+      .card__meta {
+        font-size: 0.56rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.45);
+      }
+
+      /* ============================================================
+         FOTOGRAMA 04 — vibes
+         ============================================================ */
+
+      .vibes {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 0 clamp(16px, 3vw, 44px);
+        border-top: 1px solid var(--line);
+      }
+
+      .vibes a {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        padding: 12px 4px;
+        border-bottom: 1px solid var(--line);
+        color: var(--paper);
+        text-decoration: none;
+        font-size: 0.8rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        transition:
+          color 0.2s ease,
+          padding-left 0.2s ease;
+      }
+
+      .vibes a:hover,
+      .vibes a:focus-visible {
+        color: var(--red);
+        padding-left: 10px;
+      }
+
+      .vibes a:focus-visible {
+        outline: 2px solid var(--red);
+        outline-offset: 2px;
+      }
+
+      .vibes__n {
+        font-family: "Alfa Slab One", serif;
+        font-size: 0.7rem;
+        color: var(--red);
+      }
+
+      /* ============================================================
+         FOTOGRAMA 05 — cartelera
+         ============================================================ */
+
+      .colophon {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px 40px;
+        align-items: baseline;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+      }
+
+      .colophon p {
+        margin: 0;
+        font-size: 0.62rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: rgba(236, 226, 201, 0.4);
+      }
+
+      .colophon a {
+        color: var(--paper-dim);
+        text-decoration: none;
+      }
+
+      .colophon a:hover,
+      .colophon a:focus-visible {
+        color: var(--red);
+      }
+
+      /* ============================================================
+         MÓVIL: la claqueta pasa a tira superior
+         ============================================================ */
+
+      @media (max-width: 860px) {
+        :root {
+          --perf: 18px;
+        }
+
+        .shell {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+        }
+
+        .clapper {
+          flex-direction: row;
+          align-items: center;
+          gap: 14px;
+          padding: 10px 12px;
+          border-right: 0;
+          border-bottom: 2px solid var(--red);
+          overflow-x: auto;
+          overflow-y: hidden;
+          scrollbar-width: none;
+        }
+
+        .clapper::-webkit-scrollbar {
+          display: none;
+        }
+
+        .clapper__brand {
+          width: 32px;
+          height: 32px;
+          flex: 0 0 auto;
+          font-size: 0.9rem;
+        }
+
+        .clapper__meta,
+        .clapper__foot {
+          display: none;
+        }
+
+        .clapper__nav {
+          flex-direction: row;
+          flex-wrap: nowrap;
+          gap: 4px;
+          margin: 0;
+        }
+
+        .clapper__link {
+          flex: 0 0 auto;
+          white-space: nowrap;
+          border-left: 0;
+          border-bottom: 2px solid transparent;
+          padding: 6px 8px;
+        }
+
+        .clapper__link[aria-current="true"] {
+          border-bottom-color: var(--red);
+          background: transparent;
+        }
+
+        .frame__body {
+          padding: 26px 18px 40px;
+        }
+
+        .about {
+          width: calc(100vw - 20px);
+          max-height: 90dvh;
+        }
+
+        .about__scroll {
+          padding: 22px 18px;
+        }
+
+        .about__foot {
+          padding: 12px 18px 18px;
+        }
+
+        .about__body {
+          font-size: 0.86rem;
+        }
+
+        .about__close {
+          width: 100%;
+        }
+
+        .movie {
+          grid-template-columns: minmax(96px, 110px) 1fr;
+          gap: 14px;
+        }
+
+        .movie__title {
+          font-size: 1.28rem;
+        }
+
+        .movie__lead {
+          font-size: 0.74rem;
+        }
+
+        .expect__label {
+          letter-spacing: 0.18em;
+        }
+
+        .movie .empty {
+          font-size: 0.7rem;
+          letter-spacing: 0.06em;
+        }
+
+        .expectation-open {
+          width: 100%;
+          justify-content: center;
+          padding: 9px 10px;
+          font-size: 0.58rem;
+          letter-spacing: 0.1em;
+        }
+
+        .comments__actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .comments__submit {
+          width: 100%;
+        }
+
+        .screen {
+          min-height: clamp(190px, 30vh, 280px);
+        }
+
+        .grid {
+          grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        }
+
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .reel {
+          scroll-behavior: auto;
+        }
+
+        .frame,
+        .clapper__link,
+        .cta,
+        .card img,
+        .vibes a {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+
+    <div class="shell">
+      <aside class="clapper" aria-label="Índice de la bobina">
+        <p class="clapper__brand" aria-hidden="true">ZK</p>
+        <p class="clapper__meta">Bobina 01<br />6 fotogramas<br />35 mm</p>
+
+        <nav class="clapper__nav" aria-label="Fotogramas">
+          {frames.map((frame) => (
+            <a
+              class="clapper__link"
+              href={`#${frame.id}`}
+              data-frame-link={frame.id}
+              title={frame.live ? "Taquilla abierta" : undefined}
+            >
+              <span class="clapper__n">{frame.n}</span>
+              <span>{frame.title}</span>
+              {frame.live && <span class="clapper__live" aria-hidden="true"></span>}
+            </a>
+          ))}
+        </nav>
+
+        <p class="clapper__foot">scroll ↓</p>
+      </aside>
+
+      <main class="reel" id="reel">
+        <!-- 00 · portada -->
+        <section class="frame is-active" id="portada" aria-labelledby="t-portada">
+          <div class="perf perf--l" aria-hidden="true"></div>
+          <div class="frame__body hero">
+            <p class="kicker">
+              <span class="kicker__n">00</span>
+              <span>Zinema Kamikaze</span>
+              <span class="kicker__rule" aria-hidden="true"></span>
+            </p>
+            <h1 class="display" id="t-portada">ZINEMA<br />KAMIKAZE!!!</h1>
+            <p class="lead">
+              Críticas de cine escritas sin pedir permiso. Una película, una
+              entrada, una opinión que no se puede devolver.
+            </p>
+            <div class="hero__ask">
+              <a href="#sesion">Empezar la bobina ↓</a>
+            </div>
+
+            <button type="button" class="about-open" data-about-open>
+              ¿Qué es Zinema Kamikaze?
+            </button>
+          </div>
+          <div class="perf perf--r" aria-hidden="true"></div>
+        </section>
+
+        <!-- 01 · la sesión (taquilla abierta / película en proceso / sin función) -->
+        <section class="frame" id="sesion" aria-labelledby="t-sesion">
+          <div class="perf perf--l" aria-hidden="true"></div>
+          <div class="frame__body">
+            <p class="kicker">
+              <span class="kicker__n">01</span>
+              <span>{sessionTitle}</span>
+              <span class="kicker__rule" aria-hidden="true"></span>
+            </p>
+
+            {sessionState === "open" ? (
+              <>
+                <span class="stamp">Abierta</span>
+                <h2 class="display" id="t-sesion">El primero que pulse elige</h2>
+                <p class="lead">
+                  Una entrada, una elección. Cuando alguien entra, la ronda se
+                  cierra y la película pasa a crítica en proceso.
+                </p>
+
+                <div class="ticket" id="taquillaContainer" data-open="true">
+                  <label class="ticket__label" for="selectedByInput">
+                    ¿Quieres firmar la entrada? (opcional)
+                  </label>
+                  <input
+                    class="ticket__input"
+                    type="text"
+                    id="selectedByInput"
+                    placeholder="Anónimo, @usuario, tu nombre..."
+                    maxlength="100"
+                  />
+                  <button class="cta cta--red" id="taquillaBtn" type="button">
+                    Entrar y elegir →
+                  </button>
+                  <p
+                    class="ticket__message"
+                    id="taquillaMessage"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
+                </div>
+              </>
+            ) : sessionState === "film" && latestMovie ? (
+              <>
+                <span class="stamp">En proceso</span>
+                <div class="movie">
+                  <figure class="movie__poster" style="margin: 0">
+                    <img
+                      src={posterUrl}
+                      alt={`Póster de ${latestMovie.title}`}
+                      width="500"
+                      height="750"
+                    />
+                    <button
+                      type="button"
+                      class="movie__poster-open"
+                      data-cartel-open
+                      aria-label={`Abrir el cartel de ${latestMovie.title}`}
+                    >
+                      <span>Ver cartel</span>
+                    </button>
+                  </figure>
+
+                  <div class="movie__info">
+                    <h2 class="movie__title" id="t-sesion">{latestMovie.title}</h2>
+                    <p class="movie__year">{latestMovie.year}</p>
+                    <p class="movie__lead">
+                      La crítica está en camino. Mientras tanto, esto es lo que
+                      espera la gente.
+                    </p>
+                    <p class="hero__meta">
+                      Elegida por {latestMovie.selected_by || "Anónimo"}
+                      {watchedLabel ? ` · ${watchedLabel}` : ""}
+                    </p>
+
+                    <div class="expect">
+                      <span class="expect__label">Lo que espera la gente</span>
+                    </div>
+
+                    <ul
+                      class="voices"
+                      data-preview-list
+                      hidden={expectationComments.length === 0}
+                    >
+                      {expectationComments.slice(0, 3).map((comment) => (
+                        <li>
+                          <strong>{comment.author_name}</strong>
+                          {comment.content.length > 150
+                            ? `${comment.content.slice(0, 150)}…`
+                            : comment.content}
+                        </li>
+                      ))}
+                    </ul>
+                    <p
+                      class="empty"
+                      data-preview-empty
+                      hidden={expectationComments.length > 0}
+                    >
+                      Todavía nadie ha dejado su expectativa
+                    </p>
+
+                    <button type="button" class="expectation-open" data-comments-open>
+                      💬 ¿Qué esperas? (<span data-comments-count>{expectationComments.length}</span>)
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <span class="stamp">Cerrada</span>
+                <h2 class="display" id="t-sesion">Sin función por ahora</h2>
+                <p class="lead">
+                  El próximo sorteo se anunciará en redes. Cuando abra, el botón
+                  aparecerá aquí.
+                </p>
+              </>
+            )}
+          </div>
+          <div class="perf perf--r" aria-hidden="true"></div>
+        </section>
+
+        <!-- 02 · reacciones -->
+        <section class="frame" id="reacciones" aria-labelledby="t-reacciones">
+          <div class="perf perf--l" aria-hidden="true"></div>
+          <div class="frame__body">
+            <p class="kicker">
+              <span class="kicker__n">02</span>
+              <span>Reacciones</span>
+              <span class="kicker__rule" aria-hidden="true"></span>
+            </p>
+            <h2 class="display" id="t-reacciones" style="font-size: clamp(1.6rem, 3.4vw, 2.8rem)">
+              Lo que me sugiere
+            </h2>
+            <p class="lead">
+              {latestMovie
+                ? `"${latestMovie.title}" (${latestMovie.year}) · la reacción que la portada reproduce mientras la crítica está en camino.`
+                : "Cuando haya una película en cartel, aquí se verá la reacción que me sugiere."}
+            </p>
+
+            {latestMovie ? (
+              <div class="screen">
+                <ExpectationStrip
+                  sequence={currentSequence}
+                  mood={moodInfo ? expectationMood : null}
+                  variant="frame"
+                />
+                <div class="screen__caption">
+                  <span class="screen__label">Esto espero</span>
+                  <strong class="screen__mood">
+                    {moodInfo
+                      ? `${moodInfo.emoji} ${moodInfo.label}`
+                      : "Sin reacción todavía"}
+                  </strong>
+                  {moodInfo?.description && (
+                    <span class="screen__desc">{moodInfo.description}</span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p class="empty">Sin película en cartel</p>
+            )}
+          </div>
+          <div class="perf perf--r" aria-hidden="true"></div>
+        </section>
+
+        <!-- 03 · críticas -->
+        <section class="frame" id="criticas" aria-labelledby="t-criticas">
+          <div class="perf perf--l" aria-hidden="true"></div>
+          <div class="frame__body">
+            <p class="kicker">
+              <span class="kicker__n">03</span>
+              <span>Críticas</span>
+              <span class="kicker__rule" aria-hidden="true"></span>
+            </p>
+            <h2 class="display" id="t-criticas" style="font-size: clamp(1.6rem, 3.4vw, 2.8rem)">
+              Lo último que ha pasado por aquí
+            </h2>
+
+            {reviewedMovies.length > 0 ? (
+              <ul class="grid">
+                {reviewedMovies.slice(0, 6).map((movie) => (
+                  <li>
+                    <a class="card" href={`/reviews/${movie.id}`}>
+                      <img
+                        src={
+                          movie.poster_url
+                            ? `https://image.tmdb.org/t/p/w342${movie.poster_url}`
+                            : "/images/noImg.png"
+                        }
+                        alt={`Póster de ${movie.title}`}
+                        loading="lazy"
+                        width="342"
+                        height="513"
+                      />
+                      <span class="card__title">{movie.title}</span>
+                      <span class="card__meta">
+                        {movie.year} · {movie.vibe || "sin vibe"}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="empty">Todavía no hay críticas publicadas</p>
+            )}
+          </div>
+          <div class="perf perf--r" aria-hidden="true"></div>
+        </section>
+
+        <!-- 04 · vibes -->
+        <section class="frame" id="vibes" aria-labelledby="t-vibes">
+          <div class="perf perf--l" aria-hidden="true"></div>
+          <div class="frame__body">
+            <p class="kicker">
+              <span class="kicker__n">04</span>
+              <span>Vibes</span>
+              <span class="kicker__rule" aria-hidden="true"></span>
+            </p>
+            <h2 class="display" id="t-vibes" style="font-size: clamp(1.6rem, 3.4vw, 2.8rem)">
+              ¿Qué te apetece ver?
+            </h2>
+
+            {vibeList.length > 0 ? (
+              <ul class="vibes">
+                {vibeList.map((vibe, index) => (
+                  <li>
+                    <a href={`/vibe/${encodeURIComponent(vibe)}`}>
+                      <span class="vibes__n">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span>{vibe}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="empty">Sin vibes todavía</p>
+            )}
+          </div>
+          <div class="perf perf--r" aria-hidden="true"></div>
+        </section>
+
+        <!-- 05 · cartelera -->
+        <section class="frame" id="cartelera" aria-labelledby="t-cartelera">
+          <div class="perf perf--l" aria-hidden="true"></div>
+          <div class="frame__body">
+            <p class="kicker">
+              <span class="kicker__n">05</span>
+              <span>Cartelera</span>
+              <span class="kicker__rule" aria-hidden="true"></span>
+            </p>
+            <h2 class="display" id="t-cartelera" style="font-size: clamp(1.8rem, 4vw, 3.2rem)">
+              ¿A qué me tengo que enfrentar?
+            </h2>
+            <p class="lead">
+              Todas las películas que han pasado por la web, con su nota, su vibe
+              y su crítica. Si buscas algo concreto, también hay buscador.
+            </p>
+            <div class="hero__ask">
+              <a href="/catalog">Abrir el listado</a>
+              <a href="/catalog">Buscar una película</a>
+            </div>
+
+            <div class="colophon">
+              <p>Zinema Kamikaze · críticas sin pedir permiso</p>
+              <p><a href="/catalog">Cartelera</a> · <a href="/#vibes">Vibes</a></p>
+            </div>
+          </div>
+          <div class="perf perf--r" aria-hidden="true"></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="about" id="about" aria-labelledby="about-title">
+      <div class="about__scroll">
+        <p class="about__eyebrow">Programa de mano · Bobina 01</p>
+        <h2 class="about__title" id="about-title">¿Qué es Zinema Kamikaze?</h2>
+
+        <div class="about__body">
+          <p><strong>Es darte la posibilidad de hacer sufrir al menda.</strong></p>
+          <p>Pero quizás también de hacerle descubrir una joya oculta.</p>
+          <p>
+            Es, al fin y al cabo, dar la posibilidad al usuario de incrementar mi
+            conocimiento audiovisual tanto para bien como para mal.
+          </p>
+          <p>Pero el criterio para la selección no es otro más que el puro azar.</p>
+          <p>
+            Un algoritmo se encarga de seleccionar un artefacto (puede ser un
+            documental, un corto, un videoclip, ¡lo que sea!) entre una lista de más
+            de 10000 títulos.
+          </p>
+          <p>
+            Cada cierto tiempo otorgaré un código a un usuario con el cual disparará
+            el evento que ejecute la ruleta rusa.
+          </p>
+          <p>
+            <strong>
+              Una vez vista, escribiré una crítica que, ya lo adelanto, no será ni
+              sesuda ni técnica.
+            </strong>
+          </p>
+        </div>
+
+        <p class="about__legal">
+          This product uses the TMDB API but is not endorsed or certified by TMDB.
+        </p>
+      </div>
+
+      <div class="about__foot">
+        <button type="button" class="about__close" data-about-close>Entendido</button>
+      </div>
+    </dialog>
+
+    {latestMovie && isViewingPeriod && (
+      <dialog
+        class="about comments"
+        id="expectation-comments"
+        aria-labelledby="comments-title"
+      >
+        <div class="about__scroll">
+          <p class="about__eyebrow">
+            Libro de visitas · <span data-comments-count>{expectationComments.length}</span>{" "}
+            <span data-comments-word>
+              {expectationComments.length === 1 ? "expectativa" : "expectativas"}
+            </span>
+          </p>
+          <h2 class="about__title" id="comments-title">
+            ¿Qué esperas de "{latestMovie.title}"?
+          </h2>
+
+          <ul class="comments__list" id="comments-list">
+            {expectationComments.map((comment) => (
+              <li class="comments__item">
+                <p class="comments__meta">
+                  <strong class="comments__author">{comment.author_name}</strong>
+                  <span class="comments__date">
+                    {new Date(comment.created_at).toLocaleDateString("es-ES", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                    })}
+                  </span>
+                </p>
+                <p class="comments__text">{comment.content}</p>
+              </li>
+            ))}
+          </ul>
+          <p
+            class="comments__empty"
+            id="comments-empty"
+            hidden={expectationComments.length > 0}
+          >
+            Sé el primero en comentar qué esperas de esta peli.
+          </p>
+
+          <form class="comments__form" id="expectation-form">
+            <h3 class="comments__title">Comparte tus expectativas</h3>
+            <input
+              type="hidden"
+              id="expectation-film-id"
+              value={latestMovie.film_id}
+            />
+
+            <div class="comments__field">
+              <label class="comments__label" for="expectation-author">Tu nombre</label>
+              <input
+                class="comments__input"
+                type="text"
+                id="expectation-author"
+                name="author_name"
+                maxlength="100"
+                required
+                placeholder="Escribe tu nombre..."
+              />
+            </div>
+
+            <div class="comments__field">
+              <label class="comments__label" for="expectation-content">Comentario</label>
+              <textarea
+                class="comments__textarea"
+                id="expectation-content"
+                name="content"
+                maxlength="2000"
+                rows="4"
+                required
+                placeholder="¿Qué esperas de esta película? ¿La conoces? ¿Qué opinas?"
+              ></textarea>
+              <span class="comments__counter">
+                <span id="expectation-count">0</span>/2000
+              </span>
+            </div>
+
+            <div class="comments__actions">
+              <button type="submit" class="comments__submit">Enviar comentario</button>
+              <p
+                class="comments__message"
+                id="expectation-message"
+                role="status"
+                aria-live="polite"
+              ></p>
+            </div>
+          </form>
+        </div>
+
+        <div class="about__foot">
+          <button type="button" class="about__close" data-comments-close>Cerrar</button>
+        </div>
+      </dialog>
+    )}
+
+    {latestMovie && (
+      <dialog class="cartel" id="cartel" aria-labelledby="cartel-title">
+        <div class="cartel__scroll">
+          <p class="about__eyebrow">Cartel · fotograma 01</p>
+
+          <div class="cartel__frame">
+            <div class="cartel__mat">
+              <div class="cartel__poster">
+                <img
+                  src={posterUrl}
+                  alt={`Cartel de ${latestMovie.title}`}
+                  width="500"
+                  height="750"
+                />
+                <span class="cartel__ribbon">Crítica en camino</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cartel__caption">
+            <h2 id="cartel-title">
+              {latestMovie.title}
+              {latestMovie.year && ` (${latestMovie.year})`}
+            </h2>
+            <p>
+              Elegida por {latestMovie.selected_by || "Anónimo"}
+              {watchedLabel ? ` · ${watchedLabel}` : ""}
+            </p>
+            <p class="cartel__note">
+              El cartel no es una sección aparte: se abre desde el póster de
+              «La sesión». Cuando la crítica esté publicada, aquí mismo
+              aparecerá el enlace para leerla.
+            </p>
+          </div>
+        </div>
+
+        <div class="about__foot">
+          <button type="button" class="about__close" data-cartel-close>
+            Cerrar
+          </button>
+        </div>
+      </dialog>
+    )}
+
+    <MovieSelector movies={[]} token="" selectedBy="" />
+
+    <template id="comment-item-template">
+      <li class="comments__item">
+        <p class="comments__meta">
+          <strong class="comments__author"></strong>
+          <span class="comments__date"></span>
+        </p>
+        <p class="comments__text"></p>
+      </li>
+    </template>
+
+    <template id="voice-item-template">
+      <li>
+        <strong></strong>
+        <span></span>
+      </li>
+    </template>
+
+    <script>
+      import { initTaquilla } from "../scripts/taquilla";
+
+      initTaquilla();
+
+      const reel = document.getElementById("reel") as HTMLElement | null;
+      const links = new Map<string, HTMLAnchorElement>();
+
+      document.querySelectorAll<HTMLAnchorElement>("[data-frame-link]").forEach((link) => {
+        const id = link.dataset.frameLink;
+        if (id) links.set(id, link);
+      });
+
+      if (reel) {
+        const frames = Array.from(reel.querySelectorAll<HTMLElement>(".frame"));
+
+        const setActive = (id: string) => {
+          frames.forEach((frame) => frame.classList.toggle("is-active", frame.id === id));
+          links.forEach((link, linkId) => {
+            if (linkId === id) link.setAttribute("aria-current", "true");
+            else link.removeAttribute("aria-current");
+          });
+        };
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) setActive((entry.target as HTMLElement).id);
+            }
+          },
+          { root: reel, threshold: 0.55 },
+        );
+
+        frames.forEach((frame) => observer.observe(frame));
+      }
+
+      // Programa de mano: se abre desde la portada y se cierra con Escape,
+      // con el botón o clicando fuera de la tarjeta.
+      const about = document.getElementById("about") as HTMLDialogElement | null;
+
+      if (about) {
+        document.querySelectorAll<HTMLButtonElement>("[data-about-open]").forEach((button) => {
+          button.addEventListener("click", () => about.showModal());
+        });
+
+        document.querySelectorAll<HTMLButtonElement>("[data-about-close]").forEach((button) => {
+          button.addEventListener("click", () => about.close());
+        });
+
+        about.addEventListener("click", (event) => {
+          if (event.target === about) about.close();
+        });
+      }
+
+      // El cartel: se abre desde el póster del fotograma 01.
+      const cartel = document.getElementById("cartel") as HTMLDialogElement | null;
+
+      if (cartel) {
+        document.querySelectorAll<HTMLButtonElement>("[data-cartel-open]").forEach((button) => {
+          button.addEventListener("click", () => cartel.showModal());
+        });
+
+        document.querySelectorAll<HTMLButtonElement>("[data-cartel-close]").forEach((button) => {
+          button.addEventListener("click", () => cartel.close());
+        });
+
+        cartel.addEventListener("click", (event) => {
+          if (event.target === cartel) cartel.close();
+        });
+      }
+
+      // Libro de visitas: comentarios de expectativas de la película en curso.
+      const commentsDialog = document.getElementById(
+        "expectation-comments",
+      ) as HTMLDialogElement | null;
+
+      if (commentsDialog) {
+        document.querySelectorAll<HTMLButtonElement>("[data-comments-open]").forEach((button) => {
+          button.addEventListener("click", () => commentsDialog.showModal());
+        });
+
+        document
+          .querySelectorAll<HTMLButtonElement>("[data-comments-close]")
+          .forEach((button) => {
+            button.addEventListener("click", () => commentsDialog.close());
+          });
+
+        commentsDialog.addEventListener("click", (event) => {
+          if (event.target === commentsDialog) commentsDialog.close();
+        });
+      }
+
+      const commentForm = document.getElementById("expectation-form") as HTMLFormElement | null;
+      const commentContent = document.getElementById(
+        "expectation-content",
+      ) as HTMLTextAreaElement | null;
+      const commentCounter = document.getElementById("expectation-count");
+      const commentMessage = document.getElementById("expectation-message");
+      const commentList = document.getElementById("comments-list");
+      const commentEmpty = document.getElementById("comments-empty");
+      const previewList = document.querySelector<HTMLUListElement>("[data-preview-list]");
+      const previewEmpty = document.querySelector<HTMLElement>("[data-preview-empty]");
+      const commentTemplate = document.getElementById(
+        "comment-item-template",
+      ) as HTMLTemplateElement | null;
+      const voiceTemplate = document.getElementById(
+        "voice-item-template",
+      ) as HTMLTemplateElement | null;
+
+      if (commentContent && commentCounter) {
+        commentContent.addEventListener("input", () => {
+          commentCounter.textContent = String(commentContent.value.length);
+        });
+      }
+
+      const updateCommentCount = (total: number) => {
+        document.querySelectorAll<HTMLElement>("[data-comments-count]").forEach((element) => {
+          element.textContent = String(total);
+        });
+        document.querySelectorAll<HTMLElement>("[data-comments-word]").forEach((element) => {
+          element.textContent = total === 1 ? "expectativa" : "expectativas";
+        });
+      };
+
+      if (commentForm) {
+        commentForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+
+          const filmId = (
+            document.getElementById("expectation-film-id") as HTMLInputElement | null
+          )?.value;
+          const author = (
+            document.getElementById("expectation-author") as HTMLInputElement | null
+          )?.value.trim();
+          const content = commentContent?.value.trim() ?? "";
+
+          if (!filmId || !author || !content) {
+            if (commentMessage) {
+              commentMessage.textContent = "Rellena tu nombre y el comentario.";
+              commentMessage.className = "comments__message is-error";
+            }
+            return;
+          }
+
+          if (commentMessage) {
+            commentMessage.textContent = "Enviando...";
+            commentMessage.className = "comments__message";
+          }
+
+          try {
+            const response = await fetch("/api/add-expectation-comment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ film_id: filmId, author_name: author, content }),
+            });
+            const data = await response.json();
+
+            if (!data.success) {
+              if (commentMessage) {
+                commentMessage.textContent = `✗ ${data.message || "No se pudo enviar."}`;
+                commentMessage.className = "comments__message is-error";
+              }
+              return;
+            }
+
+            if (commentList && commentTemplate) {
+              const item = commentTemplate.content.firstElementChild?.cloneNode(
+                true,
+              ) as HTMLElement | undefined;
+
+              if (item) {
+                item.querySelector(".comments__author")!.textContent = author;
+                item.querySelector(".comments__date")!.textContent = "ahora";
+                item.querySelector(".comments__text")!.textContent = content;
+                commentList.append(item);
+                item.scrollIntoView({ block: "nearest" });
+              }
+            }
+            commentEmpty?.setAttribute("hidden", "");
+
+            // Refresca la vista previa del fotograma si aún caben comentarios.
+            if (previewList && voiceTemplate && previewList.children.length < 3) {
+              const item = voiceTemplate.content.firstElementChild?.cloneNode(
+                true,
+              ) as HTMLElement | undefined;
+
+              if (item) {
+                item.querySelector("strong")!.textContent = author;
+                item.querySelector("span")!.textContent =
+                  content.length > 150 ? `${content.slice(0, 150)}…` : content;
+                previewList.append(item);
+                previewList.hidden = false;
+              }
+            }
+            previewEmpty?.setAttribute("hidden", "");
+
+            updateCommentCount(commentList ? commentList.children.length : 1);
+
+            commentForm.reset();
+            if (commentCounter) commentCounter.textContent = "0";
+            if (commentMessage) {
+              commentMessage.textContent = "✓ Comentario añadido.";
+              commentMessage.className = "comments__message is-success";
+            }
+          } catch {
+            if (commentMessage) {
+              commentMessage.textContent = "✗ Error al enviar. Inténtalo de nuevo.";
+              commentMessage.className = "comments__message is-error";
+            }
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

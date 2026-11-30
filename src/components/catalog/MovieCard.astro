@@ -3,14 +3,16 @@ import { getPosterUrl, type Movie } from '../../lib/catalogUtils';
 
 interface Props {
   movie: Movie;
+  /** Permite apuntar a una ficha de laboratorio sin cambiar el resto de usos. */
+  href?: string;
 }
 
-const { movie } = Astro.props;
+const { movie, href } = Astro.props;
 const posterUrl = getPosterUrl(movie.poster_path);
 ---
 
 <li class="movie-card" data-poster-url={posterUrl}>
-  <a href={`/movies/${movie.id}`} class="movie-link">
+  <a href={href ?? `/movies/${movie.id}`} class="movie-link">
     <div class="movie-poster-container">
       <img
         src={posterUrl}

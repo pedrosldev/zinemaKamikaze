@@ -1,0 +1,146 @@
+---
+import LabLayout from "../../layouts/LabLayout.astro";
+import MovieCard from "../../components/catalog/MovieCard.astro";
+import {
+  getMoviesForPage,
+  getUniqueYears,
+  searchMovies,
+  type Movie,
+} from "../../lib/catalogUtils";
+
+const params = Astro.url.searchParams;
+const query = (params.get("q") ?? "").trim();
+const year = (params.get("year") ?? "").trim();
+const requested = Number(params.get("page") ?? "1");
+const perPage = 48;
+const isFiltering = query.length > 0 || year.length > 0;
+
+let movies: Movie[];
+let totalMovies: number;
+let totalPages: number;
+let currentPage: number;
+
+if (isFiltering) {
+  const results = searchMovies(query, year);
+  totalMovies = results.length;
+  totalPages = Math.max(1, Math.ceil(totalMovies / perPage));
+  currentPage = Math.max(
+    1,
+    Math.min(Number.isFinite(requested) ? requested : 1, totalPages),
+  );
+  movies = results.slice((currentPage - 1) * perPage, currentPage * perPage);
+} else {
+  const pageData = getMoviesForPage(
+    Number.isFinite(requested) ? requested : 1,
+    perPage,
+  );
+  movies = pageData.movies;
+  totalMovies = pageData.totalMovies;
+  totalPages = pageData.totalPages;
+  currentPage = pageData.currentPage;
+}
+
+const years = getUniqueYears();
+const totalLabel = totalMovies.toLocaleString("es-ES");
+
+const pageUrl = (page: number) => {
+  const next = new URLSearchParams();
+  if (query) next.set("q", query);
+  if (year) next.set("year", year);
+  if (page > 1) next.set("page", String(page));
+  const search = next.toString();
+  return search ? `/lab/catalogo?${search}` : "/lab/catalogo";
+};
+
+const nearbyPages = Array.from(
+  { length: 5 },
+  (_, index) => currentPage - 2 + index,
+).filter((page) => page >= 1 && page <= totalPages);
+
+const summary = isFiltering
+  ? `${totalLabel} ${totalMovies === 1 ? "resultado" : "resultados"}`
+  : `${totalLabel} películas`;
+---
+
+<LabLayout title="Laboratorio · Catálogo · Zinema Kamikaze" section="catálogo">
+  <main>
+    <section class="lab-hero">
+      <p class="lab-kicker"><span class="lab-kicker__n">05</span> Cartelera</p>
+      <h1 class="lab-title">CARTELERA</h1>
+      <p class="lab-sub">
+        {summary} · página {currentPage} de {totalPages}
+        {isFiltering && (
+          <>
+            {" · "}
+            {query && <>título «{query}»</>}
+            {query && year && " y "}
+            {year && <>año {year}</>}
+          </>
+        )}
+      </p>
+
+      <form class="lab-search" method="get" action="/lab/catalogo" role="search">
+        <label class="lab-search__field">
+          <span>Buscar</span>
+          <input
+            type="search"
+            name="q"
+            value={query}
+            placeholder="Título, saga, palabra…"
+            autocomplete="off"
+          />
+        </label>
+
+        <label class="lab-search__field lab-search__field--year">
+          <span>Año</span>
+          <select name="year">
+            <option value="">Todos</option>
+            {years.map((option) => (
+              <option value={option} selected={option === year}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <button class="lab-btn lab-btn--solid" type="submit">Buscar</button>
+        {isFiltering && (
+          <a class="lab-btn" href="/lab/catalogo">Quitar filtros</a>
+        )}
+      </form>
+    </section>
+
+    {movies.length > 0 ? (
+      <ul class="lab-grid">
+        {movies.map((movie) => (
+          <MovieCard movie={movie} href={`/lab/ficha/${movie.id}`} />
+        ))}
+      </ul>
+    ) : (
+      <div class="lab-empty">
+        <p>No hay películas con esos criterios.</p>
+        <a class="lab-btn" href="/lab/catalogo">Ver todo el catálogo</a>
+      </div>
+    )}
+
+    {totalPages > 1 && (
+      <nav class="lab-pager" aria-label="Paginación del catálogo">
+        {currentPage > 1 && <a href={pageUrl(1)}>« Primera</a>}
+        {currentPage > 1 && <a href={pageUrl(currentPage - 1)}>← Anterior</a>}
+
+        {nearbyPages.map((page) =>
+          page === currentPage ? (
+            <span class="is-current" aria-current="page">{page}</span>
+          ) : (
+            <a href={pageUrl(page)}>{page}</a>
+          ),
+        )}
+
+        {currentPage < totalPages && (
+          <a href={pageUrl(currentPage + 1)}>Siguiente →</a>
+        )}
+        {currentPage < totalPages && <a href={pageUrl(totalPages)}>Última »</a>}
+      </nav>
+    )}
+  </main>
+</LabLayout>

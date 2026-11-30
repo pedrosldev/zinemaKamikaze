@@ -1,51 +1,461 @@
 ---
-import MovieLayout from "../../layouts/MovieLayout.astro";
-import MovieHeader from "../../components/movies/MovieHeader.astro";
-import MovieReviewCard from "../../components/movies/MovieReviewCard.astro";
+import SiteLayout from "../../layouts/SiteLayout.astro";
 import { getReviewsByFilmId } from "../../lib/db";
 import { getMovieById } from "../../lib/catalogUtils";
-
-// SSR para evitar timeout en Netlify (25,947 páginas exceden el límite de 18 min)
-export const prerender = false;
+import { getMoodConfig } from "../../lib/moodMapper";
 
 const filmId = Number(Astro.params.film_id);
-const reviews = await getReviewsByFilmId(filmId);
-
-// Buscar info básica de la película en el catálogo
 const movieInfo = getMovieById(filmId);
 
 if (!movieInfo) {
   return Astro.redirect("/404");
 }
 
-const hasReviews = reviews && reviews.length > 0;
-const movie = hasReviews ? reviews[0] : movieInfo;
+const reviews = await getReviewsByFilmId(filmId);
+const hasReviews = reviews.length > 0;
+const movieTitle = reviews[0]?.title ?? movieInfo.title;
+const posterUrl = movieInfo.poster_path
+  ? `https://image.tmdb.org/t/p/w500${movieInfo.poster_path}`
+  : "/images/noImg.png";
+const backdropUrl = movieInfo.poster_path
+  ? `https://image.tmdb.org/t/p/w780${movieInfo.poster_path}`
+  : "";
 ---
 
-<MovieLayout title={`${movie.title} - Zinema Kamikaze`}>
-  <div 
-    class="movie-page-wrapper" 
-    data-has-poster={movieInfo.poster_path ? 'true' : 'false'} 
-    style={movieInfo.poster_path ? `--poster-url: url(https://image.tmdb.org/t/p/w780${movieInfo.poster_path})` : ''}
-  >
-    <MovieHeader
-      title={movie.title}
-      year={movie.year}
-      viewingCount={reviews.length}
-      hasReviews={hasReviews}
-    />
+<SiteLayout
+  title={`${movieTitle} · Zinema Kamikaze`}
+  description={movieInfo.overview || `${movieTitle} (${movieInfo.year}) en Zinema Kamikaze.`}
+>
+  <main class="ficha">
+    {
+      backdropUrl && (
+        <div
+          class="ficha__backdrop"
+          style={`background-image: url('${backdropUrl}')`}
+          aria-hidden="true"
+        />
+      )
+    }
 
-    <main class="reviews-timeline">
-      {hasReviews ? (
-        reviews.map((review, index) => (
-          <MovieReviewCard review={review} index={index} />
-        ))
-      ) : (
-        <div class="no-reviews-message">
-          <p>📽️ Esta película aún no ha sido vista</p>
-          <p class="movie-overview">{movieInfo.overview || "Sin descripción disponible."}</p>
+    <section class="ficha__hero">
+      <figure class="ficha__poster">
+        <img src={posterUrl} alt={`Póster de ${movieTitle}`} />
+        <figcaption>
+          {hasReviews
+            ? `${reviews.length} ${reviews.length === 1 ? "visionado" : "visionados"}`
+            : "Sin visionados"}
+        </figcaption>
+      </figure>
+
+      <div class="ficha__intro">
+        <p class="lab-kicker">
+          <span class="lab-kicker__n">{movieInfo.id}</span> Ficha de película
+        </p>
+        <h1 class="lab-title lab-title--ficha">{movieTitle}</h1>
+
+        <p class="ficha__meta">
+          {movieInfo.year && <span class="ficha__year">{movieInfo.year}</span>}
+          <span class:list={["ficha__stamp", hasReviews && "ficha__stamp--seen"]}>
+            {hasReviews ? "Vista" : "Aún no vista"}
+          </span>
+        </p>
+
+        <p class="ficha__overview">
+          {movieInfo.overview || "Sin sinopsis disponible."}
+        </p>
+
+        <div class="ficha__actions">
+          <a class="lab-btn" href="/catalog">← Volver a la cartelera</a>
+          {
+            hasReviews && (
+              <a class="lab-btn lab-btn--solid" href={`/reviews/${reviews[0].id}`}>
+                Leer la crítica →
+              </a>
+            )
+          }
         </div>
-      )}
-    </main>
-  </div>
-</MovieLayout>
+      </div>
+    </section>
+
+    <section class="ficha__reviews" aria-labelledby="visionados">
+      <h2 class="ficha__section" id="visionados">
+        <span class="ficha__section-n">{hasReviews ? reviews.length : "0"}</span>
+        Visionados
+      </h2>
+
+      {
+        hasReviews ? (
+          <ol class="visionados">
+            {reviews.map((review, index) => {
+              const expectation = review.expectation_mood
+                ? getMoodConfig(review.expectation_mood, "expectation")
+                : null;
+              const final = review.final_mood
+                ? getMoodConfig(review.final_mood, "final")
+                : null;
+              const excerpt =
+                review.review && review.review.length > 300
+                  ? `${review.review.slice(0, 300)}…`
+                  : review.review;
+
+              return (
+                <li class="visionado">
+                  <div class="visionado__head">
+                    <p class="visionado__n">Visionado #{index + 1}</p>
+                    {review.watched_date && (
+                      <p class="visionado__date">
+                        {new Date(review.watched_date).toLocaleDateString("es-ES", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </p>
+                    )}
+                  </div>
+
+                  {(expectation || final) && (
+                    <div class="visionado__moods">
+                      {expectation && (
+                        <span class="sello">
+                          <small>Antes</small>
+                          <span>
+                            {expectation.emoji} {expectation.label}
+                          </span>
+                        </span>
+                      )}
+                      {final && (
+                        <span class="sello sello--final">
+                          <small>Después</small>
+                          <span>
+                            {final.emoji} {final.label}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {review.selected_by && (
+                    <p class="visionado__by">
+                      Elegida por <strong>{review.selected_by}</strong>
+                    </p>
+                  )}
+
+                  {review.youtube_id && (
+                    <a class="visionado__video" href={`/reviews/${review.id}`}>
+                      <img
+                        src={`https://i.ytimg.com/vi/${review.youtube_id}/hqdefault.jpg`}
+                        alt=""
+                        loading="lazy"
+                      />
+                      <span>▶ Ver video crítica</span>
+                    </a>
+                  )}
+
+                  {excerpt && <p class="visionado__excerpt">{excerpt}</p>}
+
+                  <a class="lab-btn" href={`/reviews/${review.id}`}>
+                    Leer la crítica completa →
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <div class="lab-empty">
+            <p>Esta película aún no ha sido vista.</p>
+            <a class="lab-btn" href="/catalog">
+              Seguir explorando la cartelera
+            </a>
+          </div>
+        )
+      }
+    </section>
+  </main>
+</SiteLayout>
+
+<style>
+  .ficha {
+    position: relative;
+  }
+
+  .ficha__backdrop {
+    position: fixed;
+    inset: 0 0 auto;
+    height: min(72vh, 640px);
+    z-index: 0;
+    pointer-events: none;
+    background-position: center top;
+    background-size: cover;
+    filter: blur(46px) saturate(0.55) brightness(0.55);
+    opacity: 0.18;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 16%,
+      #000 58%,
+      transparent 100%
+    );
+  }
+
+  .ficha__hero {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) 1fr;
+    gap: clamp(24px, 5vw, 56px);
+    align-items: start;
+    padding-top: clamp(34px, 7vh, 72px);
+  }
+
+  .ficha__poster {
+    margin: 0;
+    padding: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--ink-2);
+    box-shadow: 0 26px 50px -34px rgba(0, 0, 0, 0.95);
+  }
+
+  .ficha__poster img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+  }
+
+  .ficha__poster figcaption {
+    padding-top: 10px;
+    text-align: center;
+    font-size: 0.54rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .ficha__intro {
+    padding-top: 6px;
+  }
+
+  .lab-title--ficha {
+    margin: 10px 0 12px;
+    font-size: clamp(2rem, 5vw, 3.7rem);
+    line-height: 0.98;
+  }
+
+  .ficha__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 20px;
+  }
+
+  .ficha__year {
+    font-family: "Alfa Slab One", serif;
+    font-size: 1.1rem;
+    color: var(--paper-dim);
+    letter-spacing: 0.04em;
+  }
+
+  .ficha__stamp {
+    padding: 4px 10px;
+    border: 1px solid var(--line-strong);
+    font-size: 0.54rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+    transform: rotate(-1deg);
+  }
+
+  .ficha__stamp--seen {
+    border-color: var(--red);
+    color: var(--red);
+  }
+
+  .ficha__overview {
+    margin: 0 0 26px;
+    max-width: 62ch;
+    font-size: 0.9rem;
+    line-height: 1.75;
+    color: var(--paper-dim);
+  }
+
+  .ficha__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .ficha__reviews {
+    position: relative;
+    z-index: 1;
+    margin-top: clamp(44px, 8vh, 80px);
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+  }
+
+  .ficha__section {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 0 24px;
+    font-family: "Alfa Slab One", serif;
+    font-weight: 400;
+    font-size: 1.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  .ficha__section-n {
+    color: var(--red);
+    font-size: 1rem;
+  }
+
+  .visionados {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .visionado {
+    padding: 24px 26px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--red);
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  .visionado__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 18px;
+    margin-bottom: 16px;
+  }
+
+  .visionado__n {
+    margin: 0;
+    font-family: "Alfa Slab One", serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: var(--paper);
+  }
+
+  .visionado__date {
+    margin: 0;
+    font-size: 0.56rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .visionado__moods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .sello {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    background: rgba(0, 0, 0, 0.25);
+    font-size: 0.82rem;
+  }
+
+  .sello small {
+    font-size: 0.5rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .sello--final {
+    border-color: rgba(184, 0, 26, 0.55);
+  }
+
+  .visionado__by {
+    margin: 0 0 14px;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.46);
+  }
+
+  .visionado__by strong {
+    color: var(--paper-dim);
+    font-weight: 400;
+  }
+
+  .visionado__video {
+    position: relative;
+    display: block;
+    width: min(340px, 100%);
+    margin-bottom: 16px;
+    border: 1px solid var(--line);
+    text-decoration: none;
+    overflow: hidden;
+  }
+
+  .visionado__video img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    filter: grayscale(0.25);
+    transition: filter 0.2s ease;
+  }
+
+  .visionado__video:hover img,
+  .visionado__video:focus-visible img {
+    filter: grayscale(0);
+  }
+
+  .visionado__video span {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 7px 11px;
+    background: var(--red);
+    color: var(--paper);
+    font-size: 0.56rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .visionado__excerpt {
+    margin: 0 0 18px;
+    padding-left: 14px;
+    border-left: 1px solid var(--line-strong);
+    font-size: 0.86rem;
+    line-height: 1.7;
+    color: var(--paper-dim);
+  }
+
+  @media (max-width: 720px) {
+    .ficha__hero {
+      grid-template-columns: 1fr;
+    }
+
+    .ficha__poster {
+      width: min(210px, 60vw);
+    }
+
+    .ficha__actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .visionado {
+      padding: 20px 18px;
+    }
+
+    .lab-title--ficha {
+      font-size: clamp(1.9rem, 9vw, 2.6rem);
+    }
+  }
+</style>

@@ -1,59 +1,582 @@
 ---
+import SiteLayout from "../../layouts/SiteLayout.astro";
 import { getReviewsByVibe } from "../../lib/db";
-import Layout from "../../layouts/Layout.astro";
-import VibeHeader from "../../components/vibe/VibeHeader.astro";
-import VibeSidebar from "../../components/vibe/VibeSidebar.astro";
-import VibeReviewsList from "../../components/vibe/VibeReviewsList.astro";
-import MobileToast from "../../components/vibe/MobileToast.astro";
+import { getMovieById } from "../../lib/catalogUtils";
+import { VIBES, VIBE_VALUES } from "../../lib/vibes";
 
-export const prerender = false;
+const vibe = Astro.params.vibe ?? "";
 
-const vibe = Astro.params.vibe;
-const allReviews = vibe ? await getReviewsByVibe(vibe) : [];
+if (!VIBE_VALUES.has(vibe)) {
+  return Astro.redirect("/vibe/mola");
+}
 
-// Agrupar películas por film_id y contar las reviews
-const reviewsMap = new Map();
-allReviews.forEach(review => {
-  if (!reviewsMap.has(review.film_id)) {
-    reviewsMap.set(review.film_id, {
-      ...review,
-      count: 1,
-      reviewIds: [review.id]
-    });
+type ReviewRow = Awaited<ReturnType<typeof getReviewsByVibe>>[number];
+
+const allReviews = await getReviewsByVibe(vibe);
+
+const grouped = new Map<
+  number,
+  { review: ReviewRow; count: number; reviewIds: number[] }
+>();
+
+for (const review of allReviews) {
+  const current = grouped.get(review.film_id);
+  if (current) {
+    current.count += 1;
+    current.reviewIds.push(review.id);
   } else {
-    const existing = reviewsMap.get(review.film_id);
-    existing.count++;
-    existing.reviewIds.push(review.id);
+    grouped.set(review.film_id, {
+      review,
+      count: 1,
+      reviewIds: [review.id],
+    });
   }
-});
+}
 
-const reviews = Array.from(reviewsMap.values());
+const collator = new Intl.Collator("es");
+
+const films = Array.from(grouped.values())
+  .map((group) => {
+    const movie = getMovieById(group.review.film_id);
+    const posterPath = group.review.poster_url || movie?.poster_path || null;
+
+    return {
+      id: group.review.film_id,
+      reviewId: group.review.id,
+      title: group.review.title || movie?.title || "Sin título",
+      year: group.review.year || movie?.year || "",
+      count: group.count,
+      posterUrl: posterPath
+        ? `https://image.tmdb.org/t/p/w500${posterPath}`
+        : "/images/noImg.png",
+    };
+  })
+  .sort((a, b) => collator.compare(a.title, b.title));
+
+const currentLabel =
+  VIBES.find((option) => option.value === vibe)?.label ?? vibe.toUpperCase();
 ---
 
-<Layout title={`${vibe || "Vibe"} - Zinema Kamikaze`}>
-  <Fragment slot="head">
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="/styles/VibePage.css" />
-  </Fragment>
+<SiteLayout
+  title={`${currentLabel} · Zinema Kamikaze`}
+  description={`Películas con la vibe ${currentLabel.toLowerCase()} en Zinema Kamikaze.`}
+>
+  <main class="vibe">
+    <header class="vibe__header">
+      <p class="vibe__kicker">
+        Vibreviews · {films.length}
+        {films.length === 1 ? " película" : " películas"}
+      </p>
+      <h1 class="vibe__title">
+        ZINEMA KAMIKAZE: <span>{currentLabel}</span>
+      </h1>
+      <a class="vibe__back" href="/">← Volver a la bobina</a>
+    </header>
 
-  <main class="reviews-layout">
-    <VibeHeader vibe={vibe || ''} />
+    <nav class="vibe__index" aria-label="Cambiar de vibe">
+      {
+        VIBES.map((option) => (
+          <a
+            class:list={["vibe__chip", option.value === vibe && "is-current"]}
+            href={`/vibe/${encodeURIComponent(option.value)}`}
+            aria-current={option.value === vibe ? "page" : undefined}
+          >
+            {option.label}
+          </a>
+        ))
+      }
+    </nav>
 
-    <div class="main-container">
-      <VibeSidebar />
-      <VibeReviewsList reviews={reviews} />
+    <div class="vibe__main">
+      <aside
+        class="vibe__side"
+        data-poster-side
+        style={films[0]
+          ? `background-image: url('${films[0].posterUrl}')`
+          : undefined}
+        aria-hidden="true"
+      >
+        <span class="vibe__hint">
+          Pasa el ratón por un título para ver su cartel
+        </span>
+      </aside>
+
+      <div class="vibe__scroll" data-vibe-scroll>
+        <img
+          src="/images/caret-circle-up-svgrepo-com.svg"
+          alt="Desplazar arriba"
+          class="vibe__arrow vibe__arrow--up"
+          data-scroll="up"
+        />
+
+        <ul class="vibe__list">
+          {
+            films.map((film, index) => (
+              <li
+                class:list={[
+                  "vibe__item",
+                  index % 2 === 0 ? "is-even" : "is-odd",
+                ]}
+                data-poster={film.posterUrl}
+              >
+                <a href={`/reviews/${film.reviewId}`}>
+                  {film.title}{" "}
+                  {film.year && (
+                    <span class="vibe__year">({film.year})</span>
+                  )}
+                  {film.count > 1 && (
+                    <span
+                      class="vibe__count"
+                      title={`${film.count} críticas con este vibe`}
+                    >
+                      ×{film.count}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+
+        <img
+          src="/images/caret-circle-down-svgrepo-com.svg"
+          alt="Desplazar abajo"
+          class="vibe__arrow vibe__arrow--down"
+          data-scroll="down"
+        />
+      </div>
     </div>
 
-    <MobileToast />
+    {
+      films.length === 0 && (
+        <p class="vibe__empty">
+          Todavía no hay películas con este vibe.{" "}
+          <a href="/vibe/mola">Ver «MOLA»</a>
+        </p>
+      )
+    }
   </main>
-</Layout>
+</SiteLayout>
 
 <script>
-  import { initVibePage } from '../../scripts/vibe/index';
-  initVibePage();
+  const side = document.querySelector<HTMLElement>("[data-poster-side]");
+  const items = Array.from(
+    document.querySelectorAll<HTMLElement>(".vibe__item"),
+  );
+  const scroll = document.querySelector<HTMLElement>("[data-vibe-scroll]");
+
+  const isTouch =
+    window.matchMedia("(hover: none)").matches || "ontouchstart" in window;
+
+  const showPoster = (url: string | undefined) => {
+    if (!side || !url) return;
+    side.style.backgroundImage = `url(${url})`;
+    side.classList.add("has-poster");
+  };
+
+  items.forEach((item) => {
+    item.addEventListener("mouseenter", () => {
+      if (!isTouch) showPoster(item.dataset.poster);
+    });
+
+    item.addEventListener("focusin", () => {
+      showPoster(item.dataset.poster);
+    });
+
+    // En táctil, el primer toque enseña el cartel; el segundo abre la crítica.
+    item.addEventListener("click", (event) => {
+      if (!isTouch && window.innerWidth > 768) return;
+
+      if (item.dataset.preview !== "1") {
+        event.preventDefault();
+        showPoster(item.dataset.poster);
+        items.forEach((other) => {
+          other.dataset.preview = "";
+          other.classList.remove("is-preview");
+        });
+        item.dataset.preview = "1";
+        item.classList.add("is-preview");
+      }
+    });
+  });
+
+  if (scroll) {
+    document
+      .querySelectorAll<HTMLElement>("[data-scroll]")
+      .forEach((arrow) => {
+        arrow.addEventListener("click", () => {
+          const direction = arrow.dataset.scroll === "up" ? -220 : 220;
+          scroll.scrollBy({ top: direction, behavior: "smooth" });
+        });
+      });
+
+    scroll.addEventListener(
+      "wheel",
+      (event) => {
+        if (scroll.scrollHeight <= scroll.clientHeight) return;
+        event.preventDefault();
+        scroll.scrollTop += event.deltaY;
+      },
+      { passive: false },
+    );
+  }
 </script>
+
+<style>
+  .vibe {
+    display: flex;
+    flex-direction: column;
+    height: clamp(560px, calc(100dvh - 200px), 880px);
+    border: 1px solid var(--line);
+    background: var(--ink-2);
+    overflow: hidden;
+  }
+
+  /* ---------- cabecera ---------- */
+
+  .vibe__header {
+    position: relative;
+    flex: none;
+    padding: 26px 20px 22px;
+    border-bottom: 1px solid rgba(184, 0, 26, 0.55);
+    background: #111112;
+    text-align: center;
+  }
+
+  .vibe__header::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border: 1px solid rgba(184, 0, 26, 0.4);
+    pointer-events: none;
+  }
+
+  .vibe__kicker {
+    margin: 0 0 8px;
+    font-size: 0.52rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .vibe__title {
+    margin: 0;
+    font-family: "Alfa Slab One", serif;
+    font-weight: 400;
+    font-size: clamp(1.2rem, 2.8vw, 2rem);
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    color: var(--paper);
+  }
+
+  .vibe__title span {
+    color: var(--red);
+  }
+
+  .vibe__back {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--paper-dim);
+  }
+
+  .vibe__back:hover,
+  .vibe__back:focus-visible {
+    color: var(--red);
+  }
+
+  /* ---------- índice de vibes ---------- */
+
+  .vibe__index {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .vibe__chip {
+    padding: 5px 9px;
+    border: 1px solid transparent;
+    font-size: 0.5rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: rgba(236, 226, 201, 0.5);
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .vibe__chip:hover,
+  .vibe__chip:focus-visible {
+    color: var(--red);
+    border-color: rgba(184, 0, 26, 0.5);
+  }
+
+  .vibe__chip.is-current {
+    border-color: var(--red);
+    background: var(--red);
+    color: var(--paper);
+  }
+
+  /* ---------- cuerpo ---------- */
+
+  .vibe__main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .vibe__side {
+    position: relative;
+    flex: none;
+    width: clamp(220px, 34%, 380px);
+    border-right: 1px solid var(--line);
+    background-color: #0d0d0e;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    transition: background-image 0.4s ease;
+  }
+
+  .vibe__side::after {
+    content: "";
+    position: absolute;
+    inset: 10px;
+    border: 1px solid rgba(236, 226, 201, 0.12);
+    pointer-events: none;
+  }
+
+  .vibe__hint {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    translate: -50% 0;
+    width: calc(100% - 32px);
+    padding: 7px 10px;
+    background: rgba(11, 11, 12, 0.8);
+    font-size: 0.5rem;
+    line-height: 1.5;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: center;
+    color: rgba(236, 226, 201, 0.55);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+  }
+
+  .vibe__side:hover .vibe__hint,
+  .vibe__side:focus-within .vibe__hint {
+    opacity: 1;
+  }
+
+  .vibe__scroll {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 20px;
+    scrollbar-width: none;
+  }
+
+  .vibe__scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vibe__arrow {
+    position: sticky;
+    z-index: 3;
+    display: block;
+    width: 28px;
+    height: 28px;
+    margin: 0 auto;
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.2s ease;
+  }
+
+  .vibe__arrow:hover {
+    opacity: 1;
+  }
+
+  .vibe__arrow--up {
+    top: 0;
+  }
+
+  .vibe__arrow--down {
+    bottom: 0;
+    margin-top: 6px;
+  }
+
+  .vibe__list {
+    width: min(92%, 760px);
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+  }
+
+  .vibe__item {
+    width: 82%;
+    margin: 14px 0;
+    padding: 14px 18px;
+    background: rgba(255, 255, 255, 0.022);
+    border-left: 3px solid rgba(184, 0, 26, 0.75);
+    transition:
+      transform 0.25s ease,
+      background-color 0.25s ease,
+      border-color 0.25s ease;
+  }
+
+  .vibe__item.is-odd {
+    margin-left: auto;
+    margin-right: 0;
+    text-align: right;
+    border-left: 0;
+    border-right: 3px solid rgba(236, 226, 201, 0.4);
+  }
+
+  .vibe__item.is-even {
+    margin-left: 0;
+    margin-right: auto;
+    text-align: left;
+  }
+
+  .vibe__item:hover,
+  .vibe__item:focus-within,
+  .vibe__item.is-preview {
+    background: rgba(184, 0, 26, 0.1);
+    border-color: var(--red);
+  }
+
+  .vibe__item.is-even:hover,
+  .vibe__item.is-even:focus-within,
+  .vibe__item.is-even.is-preview {
+    transform: translateX(8px);
+  }
+
+  .vibe__item.is-odd:hover,
+  .vibe__item.is-odd:focus-within,
+  .vibe__item.is-odd.is-preview {
+    transform: translateX(-8px);
+  }
+
+  .vibe__item a {
+    display: block;
+    font-size: clamp(0.98rem, 1.35vw, 1.2rem);
+    line-height: 1.35;
+    text-decoration: none;
+    color: var(--paper);
+  }
+
+  .vibe__year {
+    font-size: 0.82em;
+    color: var(--red);
+  }
+
+  .vibe__count {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 7px;
+    background: var(--red);
+    color: var(--paper);
+    font-size: 0.68em;
+    vertical-align: middle;
+  }
+
+  .vibe__empty {
+    margin: 0;
+    padding: 22px;
+    border-top: 1px solid var(--line);
+    font-size: 0.82rem;
+    color: var(--paper-dim);
+    text-align: center;
+  }
+
+  .vibe__empty a {
+    color: var(--red);
+  }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 768px) {
+    .vibe {
+      height: auto;
+    }
+
+    .vibe__main {
+      flex-direction: column;
+    }
+
+    .vibe__side {
+      width: 100%;
+      height: 230px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      background-size: contain;
+    }
+
+    .vibe__scroll {
+      overflow: visible;
+      padding: 16px;
+    }
+
+    .vibe__arrow {
+      display: none;
+    }
+
+    .vibe__list {
+      width: 100%;
+    }
+
+    .vibe__item {
+      width: 100%;
+      margin: 10px 0;
+      text-align: left;
+      border-left: 3px solid rgba(184, 0, 26, 0.75);
+      border-right: 0;
+    }
+
+    .vibe__item.is-odd {
+      margin-left: 0;
+      text-align: left;
+      border-left: 3px solid rgba(184, 0, 26, 0.75);
+      border-right: 0;
+    }
+
+    .vibe__item.is-even:hover,
+    .vibe__item.is-even:focus-within,
+    .vibe__item.is-even.is-preview,
+    .vibe__item.is-odd:hover,
+    .vibe__item.is-odd:focus-within,
+    .vibe__item.is-odd.is-preview {
+      transform: none;
+    }
+
+    .vibe__hint {
+      display: none;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .vibe__header {
+      padding: 22px 14px 18px;
+    }
+
+    .vibe__title {
+      font-size: 1.05rem;
+    }
+
+    .vibe__chip {
+      font-size: 0.46rem;
+      padding: 4px 7px;
+    }
+  }
+</style>
