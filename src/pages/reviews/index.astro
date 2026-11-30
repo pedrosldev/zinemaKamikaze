@@ -1,18 +1,9 @@
 ---
-import { getCollection } from "astro:content";
-import Layout from "../../layouts/Layout.astro";
-const reviews = await getCollection("review");
----
+/**
+ * El listado de críticas vive ahora en la cartelera: cada película lleva a su
+ * ficha y, desde ahí, a sus visionados. Se conserva la URL antigua.
+ */
+export const prerender = false;
 
-<Layout>
-  <h1>Críticas de Cine</h1>
-  <ul>
-    {
-      reviews.map((review) => (
-        <li>
-          <a href={`/reviews/${review.id}`}>{review.data.title}</a>
-        </li>
-      ))
-    }
-  </ul>
-</Layout>
+return Astro.redirect("/catalog");
+---

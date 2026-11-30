@@ -1,75 +1,103 @@
 ---
-import Layout from "../layouts/Layout.astro";
+import SiteLayout from "../layouts/SiteLayout.astro";
 ---
 
-<Layout title="Página no encontrada - Zinema Kamikaze">
-  <Fragment slot="head">
-    <link
-      href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap"
-      rel="stylesheet"
-    />
-  </Fragment>
-
-  <main class="error-page">
-    <p class="code">404</p>
-    <h1>Esta película no existe</h1>
-    <p class="message">
-      La página que buscas se perdió entre los fotogramas.
+<SiteLayout title="Fotograma perdido · Zinema Kamikaze" description="La bobina se ha cortado aquí. Esta página no existe o se ha movido de sitio.">
+  <main class="lost">
+    <p class="lab-kicker">
+      <span class="lab-kicker__n">404</span> Fotograma perdido
     </p>
-    <a class="home-link" href="/">VOLVER AL INICIO</a>
+
+    <h1 class="lost__title" aria-label="404">
+      <span>4</span><span class="lost__zero">0</span><span>4</span>
+    </h1>
+
+    <p class="lost__text">
+      La bobina se ha cortado aquí. Esta página no existe o se ha movido de
+      sitio.
+    </p>
+
+    <div class="lost__strip" aria-hidden="true">
+      <span class="lost__frame"></span>
+      <span class="lost__frame"></span>
+      <span class="lost__frame lost__frame--missing"></span>
+      <span class="lost__frame"></span>
+      <span class="lost__frame"></span>
+    </div>
+
+    <div class="lost__actions">
+      <a class="lab-btn lab-btn--solid" href="/">
+        Volver a la bobina
+      </a>
+      <a class="lab-btn" href="/catalog">Explorar la cartelera</a>
+    </div>
   </main>
-</Layout>
+</SiteLayout>
 
 <style>
-  .error-page {
-    min-height: 100vh;
+  .lost {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: 1rem;
-    padding: 2rem;
-    text-align: center;
-    color: #f5f5f5;
-    font-family: "Special Elite", monospace;
+    min-height: 62vh;
+    padding-top: clamp(30px, 6vh, 60px);
   }
 
-  .code {
-    margin: 0;
-    font-size: clamp(5rem, 18vw, 12rem);
-    line-height: 1;
-    color: #e50914;
-    text-shadow: 0 0 30px rgba(229, 9, 20, 0.5);
+  .lost__title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.04em;
+    margin: 14px 0 18px;
+    font-family: "Alfa Slab One", serif;
+    font-weight: 400;
+    font-size: clamp(5rem, 20vw, 13rem);
+    line-height: 0.82;
+    letter-spacing: -0.01em;
   }
 
-  h1 {
-    margin: 0;
-    font-size: clamp(1.4rem, 4vw, 2.2rem);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .lost__zero {
+    color: var(--red);
   }
 
-  .message {
-    margin: 0;
-    max-width: 32rem;
-    color: #bdbdbd;
+  .lost__text {
+    max-width: 46ch;
+    margin: 0 0 30px;
+    font-size: 0.92rem;
+    line-height: 1.7;
+    color: var(--paper-dim);
   }
 
-  .home-link {
-    margin-top: 1rem;
-    padding: 0.8rem 1.6rem;
-    border: 2px solid #e50914;
-    color: #fff;
-    text-decoration: none;
-    letter-spacing: 0.1em;
-    transition:
-      background-color 0.2s ease,
-      color 0.2s ease;
+  .lost__strip {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 34px;
   }
 
-  .home-link:hover,
-  .home-link:focus-visible {
-    background-color: #e50914;
-    color: #000;
+  .lost__frame {
+    width: clamp(34px, 6vw, 54px);
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--line-strong);
+    background: var(--ink-2);
+  }
+
+  .lost__frame--missing {
+    border-style: dashed;
+    border-color: rgba(184, 0, 26, 0.6);
+    background: transparent;
+  }
+
+  .lost__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  @media (max-width: 640px) {
+    .lost__actions {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
   }
 </style>

@@ -1,50 +1,1065 @@
 ---
-import { getReviewById, getReviewCountByFilmId, getCommentsByReviewId } from "../../lib/db";
-import ReviewLayout from "../../layouts/ReviewLayout.astro";
-import ReviewHeader from "../../components/reviews/ReviewHeader.astro";
-import ReviewTabs from "../../components/reviews/ReviewTabs.astro";
-import CommentsModal from "../../components/reviews/CommentsModal.astro";
-import ReviewFooter from "../../components/reviews/ReviewFooter.astro";
-
-export const prerender = false;
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import {
+  getReviewById,
+  getReviewCountByFilmId,
+  getCommentsByReviewId,
+} from "../../lib/db";
+import { getMovieById } from "../../lib/catalogUtils";
+import { getMoodConfig } from "../../lib/moodMapper";
 
 const review = await getReviewById(Number(Astro.params.id));
-const reviewCount = review ? await getReviewCountByFilmId(review.film_id) : 0;
-const comments = review ? await getCommentsByReviewId(review.id) : [];
+
+if (!review) {
+  return Astro.redirect("/404");
+}
+
+const reviewCount = await getReviewCountByFilmId(review.film_id);
+const comments = await getCommentsByReviewId(review.id);
+const movie = getMovieById(review.film_id);
+
+const expectation = review.expectation_mood
+  ? getMoodConfig(review.expectation_mood, "expectation")
+  : null;
+const final = review.final_mood
+  ? getMoodConfig(review.final_mood, "final")
+  : null;
+
+// La crítica llega con saltos de línea simples y dobles. Cualquier salto
+// separa párrafos: así el texto se monta en fotogramas legibles.
+const paragraphs = (review.review ?? "")
+  .replace(/\r\n/g, "\n")
+  .split(/\n+/)
+  .map((paragraph) => paragraph.trim())
+  .filter(Boolean);
+
+const backdropUrl = movie?.poster_path
+  ? `https://image.tmdb.org/t/p/w780${movie.poster_path}`
+  : "";
+const posterUrl = movie?.poster_path
+  ? `https://image.tmdb.org/t/p/w300${movie.poster_path}`
+  : "/images/noImg.png";
+const vibeUrl = review.vibe
+  ? `/vibe/${encodeURIComponent(review.vibe)}`
+  : null;
+
+const isQuote = (paragraph: string) => /^[“"«]/.test(paragraph);
 ---
 
-<ReviewLayout title={review ? `${review.title} - ZinemaKamikaze` : "Review no encontrada"}>
-  {
-    review ? (
-      <>
-        <ReviewHeader
-          title={review.title}
-          year={review.year}
-          filmId={review.film_id}
-          vibe={review.vibe}
-          expectationMood={review.expectation_mood ?? null}
-          finalMood={review.final_mood ?? null}
-          selectedBy={review.selected_by ?? null}
-          reviewCount={reviewCount}
-          commentsCount={comments.length}
+<SiteLayout
+  title={`${review.title}${review.year ? ` (${review.year})` : ""} · Zinema Kamikaze`}
+  description={`Crítica de ${review.title}${review.year ? ` (${review.year})` : ""} en Zinema Kamikaze.`}
+>
+  <main class="critica">
+    {
+      backdropUrl && (
+        <div
+          class="critica__backdrop"
+          style={`background-image: url('${backdropUrl}')`}
+          aria-hidden="true"
         />
+      )
+    }
 
-        <ReviewTabs
-          hasVideo={!!review.youtube_id}
-          hasText={!!review.review}
-          youtubeId={review.youtube_id ?? null}
-          reviewText={review.review ?? null}
+    <header class="cabecera">
+      <figure class="cabecera__poster">
+        <img
+          src={posterUrl}
+          alt={`Póster de ${review.title}`}
         />
+      </figure>
 
-        <CommentsModal
-          reviewId={review.id}
-          comments={comments}
-        />
+      <div class="cabecera__texto">
+        <p class="lab-kicker">
+          <span class="lab-kicker__n">#{review.id}</span> Crítica · un visionado
+        </p>
 
-        <ReviewFooter />
-      </>
-    ) : (
-      <p>Review no encontrada</p>
-    )
+        <h1 class="lab-title lab-title--critica">
+          {review.title}
+          {review.year && <span class="critica__year">({review.year})</span>}
+        </h1>
+
+        <p class="cabecera__data">
+          {review.vibe && (
+            <a class="cabecera__vibe" href={vibeUrl!}>{review.vibe}</a>
+          )}
+          {review.selected_by && <span>Elegida por {review.selected_by}</span>}
+          {
+            review.watched_date && (
+              <span>
+                {new Date(review.watched_date).toLocaleDateString("es-ES", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}
+              </span>
+            )
+          }
+          {reviewCount > 1 && (
+            <a href={`/movies/${review.film_id}`}>
+              {reviewCount} visionados
+            </a>
+          )}
+        </p>
+
+        {
+          (expectation || final) && (
+            <div class="cabecera__moods">
+              {expectation && (
+                <span class="sello">
+                  <small>Antes</small>
+                  <span>
+                    {expectation.emoji} {expectation.label}
+                  </span>
+                </span>
+              )}
+              {final && (
+                <span class="sello sello--final">
+                  <small>Después</small>
+                  <span>
+                    {final.emoji} {final.label}
+                  </span>
+                </span>
+              )}
+            </div>
+          )
+        }
+      </div>
+    </header>
+
+    <div class="tira" aria-label="Crítica escrita">
+      <span class="tira__rail" aria-hidden="true"></span>
+
+      <div class="tira__cuerpo">
+        {
+          paragraphs.length > 0 ? (
+            <article class="tira__texto">
+              {paragraphs.map((paragraph, index) => (
+                <div
+                  class:list={[
+                    "parrafo",
+                    index === 0 && "parrafo--lead",
+                    index > 0 && isQuote(paragraph) && "parrafo--cita",
+                  ]}
+                >
+                  <span class="parrafo__n" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <p>{paragraph}</p>
+                </div>
+              ))}
+            </article>
+          ) : (
+            <p class="tira__vacia">
+              Esta crítica aún no tiene texto escrito. Puedes ver el vídeo o
+              dejar un comentario.
+            </p>
+          )
+        }
+
+        {
+          review.youtube_id && (
+            <figure class="fotograma fotograma--video">
+              <lite-youtube
+                videoid={review.youtube_id}
+                style={`background-image: url('https://i.ytimg.com/vi/${review.youtube_id}/hqdefault.jpg');`}
+              />
+              <figcaption class="fotograma__caption">
+                <span>Videocrítica</span>
+                <span>{review.title}</span>
+              </figcaption>
+            </figure>
+          )
+        }
+
+        <footer class="tira__fin">
+          <p class="tira__firma">— Zinema Kamikaze</p>
+          <button
+            type="button"
+            class="tira__comment"
+            data-comments-open
+          >
+            💬 Comentarios (<span data-comments-count>{comments.length}</span>)
+          </button>
+        </footer>
+      </div>
+
+      <span class="tira__rail" aria-hidden="true"></span>
+    </div>
+
+    <nav class="critica__pie" aria-label="Sigue leyendo">
+      <a href={`/movies/${review.film_id}`}>Ficha de la película →</a>
+      {vibeUrl && <a href={vibeUrl}>Más «{review.vibe}» →</a>}
+      <a href="/catalog">Cartelera →</a>
+    </nav>
+  </main>
+
+  <dialog
+    class="comments-dialog"
+    id="comments-dialog"
+    aria-labelledby="comments-title"
+  >
+    <div class="comments-dialog__body">
+      <p class="comments-dialog__eyebrow">
+        Comentarios · <span data-comments-count>{comments.length}</span>
+      </p>
+      <h2 class="comments-dialog__title" id="comments-title">
+        Sobre «{review.title}»
+      </h2>
+
+      <ul class="comments" id="comments-list">
+        {
+          comments.map((comment) => (
+            <li class="comments__item">
+              <p class="comments__meta">
+                <strong class="comments__author">{comment.author_name}</strong>
+                <span class="comments__date">
+                  {new Date(comment.created_at).toLocaleDateString("es-ES", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })}
+                </span>
+              </p>
+              <p class="comments__text">{comment.content}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p
+        class="comments__empty"
+        id="comments-empty"
+        hidden={comments.length > 0}
+      >
+        Sé el primero en comentar esta crítica.
+      </p>
+
+      <form class="comments__form" id="comments-form">
+        <input type="hidden" name="review_id" value={review.id} />
+
+        <div class="comments__field">
+          <label class="comments__label" for="comments-author">Tu nombre</label>
+          <input
+            class="comments__input"
+            type="text"
+            id="comments-author"
+            name="author_name"
+            maxlength="100"
+            required
+            placeholder="Escribe tu nombre..."
+          />
+        </div>
+
+        <div class="comments__field">
+          <label class="comments__label" for="comments-content">
+            Comentario
+          </label>
+          <textarea
+            class="comments__textarea"
+            id="comments-content"
+            name="content"
+            maxlength="2000"
+            rows="4"
+            required
+            placeholder="Comparte tu opinión sobre esta crítica..."
+          ></textarea>
+          <span class="comments__counter">
+            <span id="comments-counter">0</span>/2000
+          </span>
+        </div>
+
+        <div class="comments__actions">
+          <button type="submit" class="comments__submit">
+            Enviar comentario
+          </button>
+          <p
+            class="comments__message"
+            id="comments-message"
+            role="status"
+            aria-live="polite"
+          ></p>
+        </div>
+      </form>
+    </div>
+
+    <div class="comments-dialog__foot">
+      <button type="button" class="comments__close" data-comments-close>
+        Cerrar
+      </button>
+    </div>
+  </dialog>
+
+  <template id="critica-comment-template">
+    <li class="comments__item">
+      <p class="comments__meta">
+        <strong class="comments__author"></strong>
+        <span class="comments__date"></span>
+      </p>
+      <p class="comments__text"></p>
+    </li>
+  </template>
+</SiteLayout>
+
+<script>
+  import "@justinribeiro/lite-youtube";
+
+  const dialog = document.getElementById(
+    "comments-dialog",
+  ) as HTMLDialogElement | null;
+
+  if (dialog) {
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-comments-open]")
+      .forEach((button) => {
+        button.addEventListener("click", () => dialog.showModal());
+      });
+
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-comments-close]")
+      .forEach((button) => {
+        button.addEventListener("click", () => dialog.close());
+      });
+
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
   }
-</ReviewLayout>
+
+  const form = document.getElementById("comments-form") as HTMLFormElement | null;
+  const textarea = document.getElementById(
+    "comments-content",
+  ) as HTMLTextAreaElement | null;
+  const counter = document.getElementById("comments-counter");
+  const message = document.getElementById("comments-message");
+  const list = document.getElementById("comments-list");
+  const empty = document.getElementById("comments-empty");
+  const template = document.getElementById(
+    "critica-comment-template",
+  ) as HTMLTemplateElement | null;
+
+  if (textarea && counter) {
+    textarea.addEventListener("input", () => {
+      counter.textContent = String(textarea.value.length);
+    });
+  }
+
+  const updateCount = (total: number) => {
+    document.querySelectorAll<HTMLElement>("[data-comments-count]").forEach((element) => {
+      element.textContent = String(total);
+    });
+  };
+
+  if (form) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const data = new FormData(form);
+      const reviewId = data.get("review_id");
+      const author = String(data.get("author_name") ?? "").trim();
+      const content = String(data.get("content") ?? "").trim();
+
+      if (!author || !content) {
+        if (message) {
+          message.textContent = "Rellena tu nombre y el comentario.";
+          message.className = "comments__message is-error";
+        }
+        return;
+      }
+
+      if (message) {
+        message.textContent = "Enviando...";
+        message.className = "comments__message";
+      }
+
+      try {
+        const response = await fetch("/api/add-comment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            review_id: reviewId,
+            author_name: author,
+            content,
+          }),
+        });
+        const result = await response.json();
+
+        if (!result.success) {
+          if (message) {
+            message.textContent = `✗ ${result.message || "No se pudo enviar."}`;
+            message.className = "comments__message is-error";
+          }
+          return;
+        }
+
+        if (list && template) {
+          const item = template.content.firstElementChild?.cloneNode(
+            true,
+          ) as HTMLElement | undefined;
+
+          if (item) {
+            item.querySelector(".comments__author")!.textContent = author;
+            item.querySelector(".comments__date")!.textContent = "ahora";
+            item.querySelector(".comments__text")!.textContent = content;
+            list.append(item);
+            item.scrollIntoView({ block: "nearest" });
+          }
+        }
+
+        empty?.setAttribute("hidden", "");
+        updateCount(list ? list.children.length : 1);
+
+        form.reset();
+        if (counter) counter.textContent = "0";
+        if (message) {
+          message.textContent = "✓ Comentario añadido.";
+          message.className = "comments__message is-success";
+        }
+      } catch {
+        if (message) {
+          message.textContent = "✗ Error al enviar. Inténtalo de nuevo.";
+          message.className = "comments__message is-error";
+        }
+      }
+    });
+  }
+</script>
+
+<style>
+  .critica {
+    position: relative;
+    max-width: 940px;
+    margin: 0 auto;
+  }
+
+  .critica__backdrop {
+    position: fixed;
+    inset: 0 0 auto;
+    height: min(72vh, 640px);
+    z-index: 0;
+    pointer-events: none;
+    background-position: center top;
+    background-size: cover;
+    filter: blur(46px) saturate(0.55) brightness(0.55);
+    opacity: 0.16;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 16%,
+      #000 58%,
+      transparent 100%
+    );
+  }
+
+  /* ---------- cabecera: el cartelito del visionado ---------- */
+
+  .cabecera {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(110px, 164px) minmax(0, 1fr);
+    gap: clamp(18px, 4vw, 44px);
+    align-items: end;
+    padding-top: clamp(30px, 6vh, 64px);
+  }
+
+  .cabecera__poster {
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--ink-2);
+    box-shadow: 0 24px 44px -30px #000;
+    transform: rotate(-1.1deg);
+  }
+
+  .cabecera__poster img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+  }
+
+  .cabecera__texto {
+    min-width: 0;
+    padding-bottom: 4px;
+  }
+
+  .lab-title--critica {
+    margin: 10px 0 14px;
+    font-size: clamp(2.1rem, 5.6vw, 4.2rem);
+    line-height: 0.96;
+  }
+
+  .critica__year {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.32em;
+    color: var(--paper-dim);
+    vertical-align: middle;
+  }
+
+  .cabecera__data {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin: 0 0 16px;
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.48);
+  }
+
+  .cabecera__data a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .cabecera__data a:hover,
+  .cabecera__data a:focus-visible {
+    color: var(--red);
+  }
+
+  .cabecera__vibe {
+    padding: 3px 8px;
+    border: 1px solid var(--red);
+    color: var(--red) !important;
+  }
+
+  .cabecera__moods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .sello {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 11px;
+    border: 1px solid var(--line-strong);
+    background: rgba(0, 0, 0, 0.25);
+    font-size: 0.8rem;
+  }
+
+  .sello small {
+    font-size: 0.48rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .sello--final {
+    border-color: rgba(184, 0, 26, 0.55);
+  }
+
+  /* ---------- la tira: la crítica montada en fotogramas ---------- */
+
+  .tira {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) 26px;
+    margin-top: clamp(28px, 5vh, 48px);
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+    background: linear-gradient(180deg, #111114 0%, #0b0b0c 55%, #111114 100%);
+  }
+
+  .tira__rail {
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="26" height="40"><rect x="6" y="9" width="14" height="22" rx="4" fill="%23ece2c9" opacity="0.13"/></svg>');
+    background-repeat: repeat-y;
+    background-size: 26px 40px;
+  }
+
+  .tira__rail:first-child {
+    border-right: 1px solid rgba(236, 226, 201, 0.07);
+  }
+
+  .tira__rail:last-child {
+    border-left: 1px solid rgba(236, 226, 201, 0.07);
+  }
+
+  .tira__cuerpo {
+    min-width: 0;
+    padding: clamp(28px, 4.5vw, 56px) clamp(20px, 4vw, 54px);
+  }
+
+  .tira__texto {
+    max-width: 64ch;
+    margin: 0 auto;
+  }
+
+  .parrafo {
+    position: relative;
+    padding: 0 0 1.35em 2.2rem;
+  }
+
+  .parrafo:last-child {
+    padding-bottom: 0;
+  }
+
+  .parrafo__n {
+    position: absolute;
+    left: 0;
+    top: 0.5em;
+    font-family: "Alfa Slab One", serif;
+    font-size: 0.48rem;
+    letter-spacing: 0.04em;
+    color: rgba(236, 226, 201, 0.26);
+  }
+
+  .parrafo p {
+    margin: 0;
+    font-size: clamp(0.95rem, 1.05vw, 1.04rem);
+    line-height: 1.9;
+    color: var(--paper-dim);
+    white-space: pre-line;
+  }
+
+  .parrafo--lead p {
+    font-size: clamp(1.12rem, 1.9vw, 1.42rem);
+    line-height: 1.55;
+    color: var(--paper);
+  }
+
+  .parrafo--cita {
+    margin: 0.4em 0 0.6em;
+    padding-left: 3.4rem;
+    border-left: 2px solid var(--red);
+  }
+
+  .parrafo--cita .parrafo__n {
+    left: 1.2rem;
+  }
+
+  .parrafo--cita p {
+    color: var(--paper);
+  }
+
+  /* ---------- fotograma de vídeo ---------- */
+
+  .fotograma--video {
+    max-width: 64ch;
+    margin: clamp(28px, 4vw, 40px) auto;
+    border: 1px solid var(--line-strong);
+    background: #000;
+  }
+
+  .fotograma--video :global(lite-youtube) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background-size: cover;
+  }
+
+  .fotograma__caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    font-size: 0.52rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .fotograma__caption span:last-child {
+    color: rgba(236, 226, 201, 0.4);
+  }
+
+  /* ---------- cierre de la tira ---------- */
+
+  .tira__vacia {
+    max-width: 64ch;
+    margin: 0 auto;
+    font-size: 0.98rem;
+    line-height: 1.8;
+    color: var(--paper-dim);
+  }
+
+  .tira__fin {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    max-width: 64ch;
+    margin: clamp(30px, 5vw, 44px) auto 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .tira__firma {
+    margin: 0;
+    font-family: "Alfa Slab One", serif;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    color: var(--red);
+  }
+
+  .tira__comment {
+    padding: 10px 18px;
+    border: 1px solid var(--red);
+    background: transparent;
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.58rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .tira__comment:hover,
+  .tira__comment:focus-visible {
+    background: var(--red);
+    color: var(--paper);
+  }
+
+  .tira__comment:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  /* ---------- pie ---------- */
+
+  .critica__pie {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin-top: 24px;
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .critica__pie a {
+    color: var(--paper-dim);
+    text-decoration: none;
+  }
+
+  .critica__pie a:hover,
+  .critica__pie a:focus-visible {
+    color: var(--red);
+  }
+
+  /* ---------- modal de comentarios ---------- */
+
+  .comments-dialog {
+    width: min(720px, calc(100vw - 32px));
+    max-height: 88dvh;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--red);
+    background: var(--ink-2);
+    color: var(--paper);
+  }
+
+  .comments-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .comments-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(3px);
+  }
+
+  .comments-dialog__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: clamp(22px, 4vw, 40px);
+  }
+
+  .comments-dialog__eyebrow {
+    margin: 0 0 8px;
+    font-size: 0.54rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.42);
+  }
+
+  .comments-dialog__title {
+    margin: 0 0 24px;
+    font-family: "Alfa Slab One", serif;
+    font-weight: 400;
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+    line-height: 1.15;
+  }
+
+  .comments {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .comments__item {
+    padding: 2px 0 2px 14px;
+    border-left: 2px solid var(--red);
+  }
+
+  .comments__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin: 0 0 4px;
+  }
+
+  .comments__author {
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--paper);
+  }
+
+  .comments__date {
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 201, 0.38);
+  }
+
+  .comments__text {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    white-space: pre-line;
+    color: var(--paper-dim);
+  }
+
+  .comments__empty {
+    margin: 0;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.82rem;
+    color: rgba(236, 226, 201, 0.5);
+  }
+
+  .comments__form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 26px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .comments__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .comments__label {
+    font-size: 0.56rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .comments__input,
+  .comments__textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(236, 226, 201, 0.22);
+    background: rgba(0, 0, 0, 0.25);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .comments__textarea {
+    min-height: 110px;
+    resize: vertical;
+  }
+
+  .comments__input::placeholder,
+  .comments__textarea::placeholder {
+    color: rgba(236, 226, 201, 0.3);
+  }
+
+  .comments__input:focus-visible,
+  .comments__textarea:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 1px;
+    border-color: var(--red);
+  }
+
+  .comments__counter {
+    align-self: flex-end;
+    font-size: 0.56rem;
+    letter-spacing: 0.1em;
+    color: rgba(236, 226, 201, 0.4);
+  }
+
+  .comments__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+  }
+
+  .comments__submit {
+    padding: 12px 24px;
+    border: 2px solid var(--red);
+    background: var(--red);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.64rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .comments__submit:hover,
+  .comments__submit:focus-visible {
+    background: transparent;
+    color: var(--red);
+  }
+
+  .comments__submit:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  .comments__message {
+    margin: 0;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--paper-dim);
+  }
+
+  .comments__message.is-success {
+    color: var(--paper);
+  }
+
+  .comments__message.is-error {
+    color: var(--red);
+  }
+
+  .comments-dialog__foot {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px clamp(22px, 4vw, 40px);
+    border-top: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.4);
+  }
+
+  .comments__close {
+    padding: 10px 24px;
+    border: 2px solid var(--red);
+    background: var(--red);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .comments__close:hover,
+  .comments__close:focus-visible {
+    background: transparent;
+    color: var(--red);
+  }
+
+  .comments__close:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 3px;
+  }
+
+  /* ---------- responsive ---------- */
+
+  @media (max-width: 640px) {
+    .cabecera {
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .lab-title--critica {
+      font-size: clamp(1.8rem, 8.5vw, 2.6rem);
+    }
+
+    .cabecera__data {
+      font-size: 0.52rem;
+      letter-spacing: 0.12em;
+    }
+
+    .cabecera__moods {
+      grid-column: 1 / -1;
+    }
+
+    .tira {
+      grid-template-columns: 12px minmax(0, 1fr) 12px;
+    }
+
+    .tira__rail {
+      background-size: 12px 22px;
+    }
+
+    .tira__cuerpo {
+      padding: 22px 12px;
+    }
+
+    .parrafo {
+      padding-left: 1.5rem;
+    }
+
+    .parrafo--cita {
+      padding-left: 2.2rem;
+    }
+
+    .parrafo--cita .parrafo__n {
+      left: 0.7rem;
+    }
+
+    .parrafo--lead p {
+      font-size: 1.08rem;
+    }
+
+    .tira__comment {
+      width: 100%;
+    }
+
+    .comments-dialog {
+      width: calc(100vw - 16px);
+      max-height: 92dvh;
+    }
+
+    .comments__actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .comments__submit {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .cabecera {
+      grid-template-columns: 84px minmax(0, 1fr);
+      gap: 12px;
+    }
+  }
+</style>

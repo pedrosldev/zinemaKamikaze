@@ -1,42 +1,31 @@
 ---
-import CatalogLayout from "../../layouts/CatalogLayout.astro";
-import { getTotalPages } from "../../lib/catalogUtils";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import CatalogView from "../../components/catalog/CatalogView.astro";
 
-const totalPages = getTotalPages(100);
-const totalMovies = 18266; // Aproximado
+export const prerender = false;
+
+const params = Astro.url.searchParams;
+const query = (params.get("q") ?? "").trim();
+const year = (params.get("year") ?? "").trim();
+const requested = Number(params.get("page") ?? "1");
+const isFiltering = query.length > 0 || year.length > 0;
+
+// Sin filtros, /catalog es la primera página; las demás viven en /catalog/N.
+const page = isFiltering ? requested : 1;
+
+const pageTitle = isFiltering
+  ? `${query ? `«${query}»` : "Películas"}${year ? ` de ${year}` : ""} · Cartelera`
+  : "Cartelera";
+
+const description = isFiltering
+  ? `Resultados de ${query ? `«${query}»` : "la cartelera"}${year ? ` de ${year}` : ""} en Zinema Kamikaze.`
+  : "Todas las películas que han pasado por Zinema Kamikaze, con su crítica y su vibe.";
 ---
 
-<CatalogLayout title="Catálogo Completo - Zinema Kamikaze">
-  <main class="catalog-index">
-    <div class="catalog-hero">
-      <h1>CATÁLOGO COMPLETO</h1>
-      
-      <div class="catalog-stats">
-        <p class="stat-item">
-          <span class="stat-number">{totalMovies}</span>
-          <span class="stat-label">Películas</span>
-        </p>
-        <p class="stat-item">
-          <span class="stat-number">{totalPages}</span>
-          <span class="stat-label">Páginas</span>
-        </p>
-      </div>
-
-      <a href="/catalog/1" class="start-button">Explorar Catálogo →</a>
-
-      <a href="/" class="back-link">← Volver al inicio</a>
-
-      <div class="film-grain"></div>
-      <div class="old-film-scratches"></div>
-    </div>
-  </main>
-</CatalogLayout>
-
-<script>
-  import { hasCatalogToken } from '../../scripts/catalog/catalogSelection';
-  
-  // Si hay un token activo, redirigir directamente a la página 1
-  if (hasCatalogToken()) {
-    window.location.href = '/catalog/1';
-  }
-</script>
+<SiteLayout
+  title={`${pageTitle} · Zinema Kamikaze`}
+  description={description}
+  noindex={isFiltering}
+>
+  <CatalogView query={query} year={year} page={page} />
+</SiteLayout>

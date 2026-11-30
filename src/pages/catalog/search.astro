@@ -1,77 +1,18 @@
 ---
-import CatalogLayout from "../../layouts/CatalogLayout.astro";
-import SearchControls from "../../components/catalog/SearchControls.astro";
-import { getUniqueYears, getAllMovies } from "../../lib/catalogUtils";
-import MovieCard from '../../components/catalog/MovieCard.astro';
+/**
+ * La búsqueda vive ahora dentro de la cartelera (/catalog?q=…).
+ * Se conserva esta URL antigua redirigiendo con los filtros.
+ */
+export const prerender = false;
 
-export const prerender = true;
+const params = Astro.url.searchParams;
+const next = new URLSearchParams();
 
-// Obtener años únicos para el select
-const years = getUniqueYears();
+for (const key of ["q", "year", "page"]) {
+  const value = params.get(key);
+  if (value) next.set(key, value);
+}
 
-// Obtener todas las películas
-const allMovies = getAllMovies();
-
-// Página estática: el filtro inicial por URL se aplica en cliente (ver script).
-const pageTitle = "Buscar películas - Zinema Kamikaze";
+const search = next.toString();
+return Astro.redirect(search ? `/catalog?${search}` : "/catalog");
 ---
-
-<CatalogLayout title={pageTitle}>
-  <main class="catalog-layout">
-    <SearchControls 
-      years={years} 
-    />
-
-    <!-- Contenedor principal -->
-    <div class="main-container">
-      <!-- Sidebar -->
-      <div class="wide-sidebar">
-        <div class="film-grain"></div>
-        <div class="old-film-scratches"></div>
-      </div>
-
-      <!-- Área de contenido -->
-      <div class="content-scrollable">
-        <!-- Results info -->
-        <p id="resultsCount" class="results-info"></p>
-
-        <!-- Grid de películas -->
-        <ul class="movies-grid" id="moviesGrid">
-          {allMovies.map((movie) => (
-            <MovieCard movie={movie} />
-          ))}
-        </ul>
-
-        <!-- No results message -->
-        <div class="no-results" id="noResults" style="display: none;">
-          <p>No se encontraron películas con esos criterios</p>
-          <button id="resetBtn" class="reset-btn">Mostrar todas</button>
-        </div>
-      </div>
-    </div>
-  </main>
-</CatalogLayout>
-
-<script is:inline>
-  // Página estática: aplica ?q= y ?year= al cargar, antes de que el módulo
-  // de búsqueda ejecute el filtro inicial.
-  (() => {
-    const params = new URLSearchParams(location.search);
-    const query = params.get('q');
-    const year = params.get('year');
-    if (query) document.getElementById('searchInput').value = query;
-    if (year) document.getElementById('yearFilter').value = year;
-  })();
-</script>
-
-<script>
-  import { initCatalogSearch } from '../../scripts/catalog/catalogSearch';
-  import { initCatalogSelection } from '../../scripts/catalog/catalogSelection';
-  
-  // Inicializar búsqueda y selección cuando el DOM esté listo
-  document.addEventListener('DOMContentLoaded', () => {
-    initCatalogSearch();
-    initCatalogSelection();
-  });
-</script>
-

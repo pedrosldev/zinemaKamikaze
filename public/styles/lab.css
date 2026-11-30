@@ -497,3 +497,68 @@ a {
     font-size: 0.5rem;
   }
 }
+
+/* ---------- modo selección del catálogo (taquilla) ---------- */
+
+.catalog-selection-banner {
+  margin: 24px 0 0;
+  border: 1px solid var(--red);
+  background: var(--red-soft);
+}
+
+.banner-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.banner-icon {
+  font-size: 1.1rem;
+}
+
+.banner-text {
+  flex: 1 1 220px;
+}
+
+.banner-text strong {
+  display: block;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.banner-text p {
+  margin: 3px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--paper-dim);
+}
+
+.banner-cancel {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-dim);
+  font-family: inherit;
+  font-size: 0.54rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.banner-cancel:hover,
+.banner-cancel:focus-visible {
+  border-color: var(--red);
+  color: var(--paper);
+}
+
+.movie-card.selectable .movie-link {
+  cursor: crosshair;
+}
+
+.movie-card.selectable .movie-poster-container {
+  border-color: rgba(184, 0, 26, 0.55);
+}
+
