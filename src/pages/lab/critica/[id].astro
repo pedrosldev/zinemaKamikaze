@@ -134,7 +134,7 @@ const isQuote = (paragraph: string) => /^[“"«]/.test(paragraph);
         {
           paragraphs.length > 0 ? (
             <article class="tira__texto">
-              {paragraphs.slice(0, 3).map((paragraph, index) => (
+              {paragraphs.map((paragraph, index) => (
                 <div
                   class:list={[
                     "parrafo",
@@ -148,36 +148,27 @@ const isQuote = (paragraph: string) => /^[“"«]/.test(paragraph);
                   <p>{paragraph}</p>
                 </div>
               ))}
-
-              {review.youtube_id && (
-                <figure class="fotograma fotograma--video">
-                  <lite-youtube
-                    videoid={review.youtube_id}
-                    style={`background-image: url('https://i.ytimg.com/vi/${review.youtube_id}/hqdefault.jpg');`}
-                  />
-                  <figcaption class="fotograma__caption">
-                    <span>Videocrítica</span>
-                    <span>{review.title}</span>
-                  </figcaption>
-                </figure>
-              )}
-
-              {paragraphs.slice(3).map((paragraph, index) => (
-                <div
-                  class:list={["parrafo", isQuote(paragraph) && "parrafo--cita"]}
-                >
-                  <span class="parrafo__n" aria-hidden="true">
-                    {String(index + 4).padStart(2, "0")}
-                  </span>
-                  <p>{paragraph}</p>
-                </div>
-              ))}
             </article>
           ) : (
             <p class="tira__vacia">
               Esta crítica aún no tiene texto escrito. Puedes ver el vídeo o
               dejar un comentario.
             </p>
+          )
+        }
+
+        {
+          review.youtube_id && (
+            <figure class="fotograma fotograma--video">
+              <lite-youtube
+                videoid={review.youtube_id}
+                style={`background-image: url('https://i.ytimg.com/vi/${review.youtube_id}/hqdefault.jpg');`}
+              />
+              <figcaption class="fotograma__caption">
+                <span>Videocrítica</span>
+                <span>{review.title}</span>
+              </figcaption>
+            </figure>
           )
         }
 
@@ -650,7 +641,7 @@ const isQuote = (paragraph: string) => /^[“"«]/.test(paragraph);
 
   .fotograma--video {
     max-width: 64ch;
-    margin: 0 auto clamp(28px, 4vw, 40px);
+    margin: clamp(28px, 4vw, 40px) auto;
     border: 1px solid var(--line-strong);
     background: #000;
   }
