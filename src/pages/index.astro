@@ -493,6 +493,15 @@ const frames = [
         cursor: pointer;
       }
 
+      .ticket__note {
+        margin: 0;
+        max-width: 42ch;
+        font-size: 0.58rem;
+        line-height: 1.55;
+        letter-spacing: 0.08em;
+        color: rgba(236, 226, 201, 0.45);
+      }
+
       .token-message {
         margin: 0;
         min-height: 1.2em;
@@ -528,6 +537,53 @@ const frames = [
 
       .hero .display {
         font-size: clamp(2.4rem, 7vw, 5.6rem);
+      }
+
+      .hero__claim {
+        margin: 0;
+        padding: 10px 14px;
+        border-left: 3px solid var(--red);
+        background: rgba(236, 226, 201, 0.04);
+        font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+        line-height: 1.45;
+        color: var(--paper);
+        text-wrap: balance;
+      }
+
+      .loop {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .loop li {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 16px;
+        border-left: 1px solid var(--line);
+        font-size: 0.62rem;
+        line-height: 1.4;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--paper-dim);
+      }
+
+      .loop li:first-child {
+        border-left: 0;
+        padding-left: 0;
+      }
+
+      .loop__n {
+        font-family: "Alfa Slab One", serif;
+        font-size: 0.85rem;
+        letter-spacing: 0.04em;
+        color: var(--red);
       }
 
       .hero__ask {
@@ -720,8 +776,8 @@ const frames = [
       /* ---------- el cartel en popup ---------- */
 
       .cartel {
-        width: min(540px, calc(100vw - 32px));
-        max-height: min(92dvh, 920px);
+        width: min(960px, calc(100vw - 24px));
+        max-height: min(96dvh, 1000px);
         margin: auto;
         padding: 0;
         border: 2px solid var(--red);
@@ -749,16 +805,26 @@ const frames = [
       .cartel__scroll {
         flex: 1;
         min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+        align-items: center;
+        gap: 8px clamp(20px, 3vw, 40px);
         overflow-y: auto;
-        padding: clamp(20px, 4vw, 34px);
-        text-align: center;
+        padding: clamp(16px, 2.4vw, 24px);
+        text-align: left;
         scrollbar-width: thin;
         scrollbar-color: rgba(236, 226, 201, 0.25) transparent;
       }
 
+      .cartel__scroll > .about__eyebrow {
+        grid-column: 1 / -1;
+        text-align: center;
+      }
+
       .cartel__frame {
-        width: min(268px, 62vw);
-        margin: 16px auto 24px;
+        grid-column: 1;
+        width: min(100%, 440px, calc((100dvh - 150px) * 0.66));
+        margin: 0 auto;
         padding: 10px;
         background: linear-gradient(135deg, #6b4a2f 0%, #3d2917 45%, #241708 100%);
         box-shadow:
@@ -804,11 +870,16 @@ const frames = [
         rotate: -1.5deg;
       }
 
+      .cartel__caption {
+        grid-column: 2;
+        text-align: left;
+      }
+
       .cartel__caption h2 {
         margin: 0;
         font-family: "Alfa Slab One", serif;
         font-weight: 400;
-        font-size: clamp(1.15rem, 3.5vw, 1.65rem);
+        font-size: clamp(1.3rem, 3.2vw, 2rem);
         line-height: 1.06;
       }
 
@@ -818,16 +889,6 @@ const frames = [
         letter-spacing: 0.16em;
         text-transform: uppercase;
         color: var(--paper-dim);
-      }
-
-      .cartel__note {
-        max-width: 42ch;
-        margin: 14px auto 0 !important;
-        font-size: 0.64rem !important;
-        line-height: 1.6;
-        letter-spacing: 0.04em !important;
-        text-transform: none !important;
-        color: rgba(236, 226, 201, 0.42) !important;
       }
 
       /* ---------- libro de visitas (comentarios de expectativas) ---------- */
@@ -1441,6 +1502,27 @@ const frames = [
           padding: 26px 18px 40px;
         }
 
+        .hero__claim {
+          font-size: 0.9rem;
+        }
+
+        .loop {
+          grid-template-columns: 1fr;
+        }
+
+        .loop li {
+          flex-direction: row;
+          align-items: baseline;
+          gap: 10px;
+          padding: 8px 0;
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+
+        .loop li:first-child {
+          border-top: 0;
+        }
+
         .about {
           width: calc(100vw - 20px);
           max-height: 90dvh;
@@ -1460,6 +1542,30 @@ const frames = [
 
         .about__close {
           width: 100%;
+        }
+
+        .cartel {
+          width: calc(100vw - 16px);
+          max-height: 94dvh;
+        }
+
+        .cartel__scroll {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 18px 10px;
+          text-align: center;
+          overflow-x: hidden;
+        }
+
+        .cartel__frame {
+          grid-column: 1;
+          width: min(100%, 340px);
+          margin: 10px auto 18px;
+          transform: none;
+        }
+
+        .cartel__caption {
+          grid-column: 1;
+          text-align: center;
         }
 
         .movie {
@@ -1564,16 +1670,35 @@ const frames = [
               <span class="kicker__rule" aria-hidden="true"></span>
             </p>
             <h1 class="display" id="t-portada">ZINEMA<br />KAMIKAZE!!!</h1>
-            <p class="lead">
-              Críticas de cine escritas sin pedir permiso. Una película, una
-              entrada, una opinión que no se puede devolver.
+            <p class="hero__claim">
+              Tú pulsas. El azar elige. Yo trago y escribo.
             </p>
+            <p class="lead">
+              Una película de un catálogo de más de 10.000 títulos. Sin filtro,
+              sin veto y sin derecho a réplica.
+            </p>
+
+            <ol class="loop" aria-label="Cómo funciona">
+              <li>
+                <span class="loop__n">01</span>
+                <span>Se abre la taquilla</span>
+              </li>
+              <li>
+                <span class="loop__n">02</span>
+                <span>La primera persona pulsa y dispara</span>
+              </li>
+              <li>
+                <span class="loop__n">03</span>
+                <span>Cae una película y la critico</span>
+              </li>
+            </ol>
+
             <div class="hero__ask">
               <a href="#sesion">Empezar la bobina ↓</a>
             </div>
 
             <button type="button" class="about-open" data-about-open>
-              ¿Qué es Zinema Kamikaze?
+              Cómo funciona
             </button>
           </div>
           <div class="perf perf--r" aria-hidden="true"></div>
@@ -1592,9 +1717,9 @@ const frames = [
             {sessionState === "open" ? (
               <>
                 <span class="stamp">Abierta</span>
-                <h2 class="display" id="t-sesion">El primero que pulse elige</h2>
+                <h2 class="display" id="t-sesion">El primero que pulse dispara</h2>
                 <p class="lead">
-                  Una entrada, una elección. Cuando alguien entra, la ronda se
+                  Una entrada, un disparo. Cuando alguien entra, la ronda se
                   cierra y la película pasa a crítica en proceso.
                 </p>
 
@@ -1610,8 +1735,12 @@ const frames = [
                     maxlength="100"
                   />
                   <button class="cta cta--red" id="taquillaBtn" type="button">
-                    Entrar y elegir →
+                    Entrar y disparar →
                   </button>
+                  <p class="ticket__note">
+                    Al pulsar, disparas: se elige una película y me comprometo a
+                    verla y escribir su crítica.
+                  </p>
                   <p
                     class="ticket__message"
                     id="taquillaMessage"
@@ -1857,28 +1986,25 @@ const frames = [
         <h2 class="about__title" id="about-title">¿Qué es Zinema Kamikaze?</h2>
 
         <div class="about__body">
-          <p><strong>Es darte la posibilidad de hacer sufrir al menda.</strong></p>
-          <p>Pero quizás también de hacerle descubrir una joya oculta.</p>
           <p>
-            Es, al fin y al cabo, dar la posibilidad al usuario de incrementar mi
-            conocimiento audiovisual tanto para bien como para mal.
-          </p>
-          <p>Pero el criterio para la selección no es otro más que el puro azar.</p>
-          <p>
-            Un algoritmo se encarga de seleccionar un artefacto (puede ser un
-            documental, un corto, un videoclip, ¡lo que sea!) entre una lista de más
-            de 10000 títulos.
+            <strong>Es darte la posibilidad de hacer sufrir al menda.</strong> Pero
+            quizás también de hacerle descubrir una joya oculta.
           </p>
           <p>
-            Cada cierto tiempo otorgaré un código a un usuario con el cual disparará
-            el evento que ejecute la ruleta rusa.
+            <strong>Tú</strong> tienes el poder: cuando abro la taquilla, la
+            primera persona que pulse «Entrar y disparar» se lleva la entrada y
+            dispara la selección.
           </p>
           <p>
-            <strong>
-              Una vez vista, escribiré una crítica que, ya lo adelanto, no será ni
-              sesuda ni técnica.
-            </strong>
+            <strong>Yo</strong> veo lo que salga. La selección sale de una lista
+            de más de 10.000 títulos: documentales, cortos, videoclips, lo que
+            sea. A veces la elige el algoritmo; a veces, tú.
           </p>
+          <p>
+            Después escribo una crítica que, ya lo adelanto, no será ni sesuda ni
+            técnica. Sin filtro, sin veto y sin derecho a réplica.
+          </p>
+          <p><strong>El poder lo tiene el que pulsa.</strong></p>
         </div>
 
         <p class="about__legal">
@@ -2015,11 +2141,6 @@ const frames = [
             <p>
               Elegida por {latestMovie.selected_by || "Anónimo"}
               {watchedLabel ? ` · ${watchedLabel}` : ""}
-            </p>
-            <p class="cartel__note">
-              El cartel no es una sección aparte: se abre desde el póster de
-              «La sesión». Cuando la crítica esté publicada, aquí mismo
-              aparecerá el enlace para leerla.
             </p>
           </div>
         </div>

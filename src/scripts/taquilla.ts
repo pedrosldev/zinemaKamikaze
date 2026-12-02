@@ -69,7 +69,7 @@ export function initTaquilla(): void {
   button.addEventListener("click", async () => {
     if (button.disabled) return;
 
-    const label = button.textContent ?? "ENTRAR Y ELEGIR";
+    const label = button.textContent ?? "ENTRAR Y DISPARAR";
     button.disabled = true;
     button.textContent = "ABRIENDO TAQUILLA...";
     setMessage(message, "", "none");
