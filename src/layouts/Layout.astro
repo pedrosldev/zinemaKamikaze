@@ -17,9 +17,7 @@ const { title = "Zinema Kamikaze" } = Astro.props;
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="preconnect" href="https://image.tmdb.org" />
     <link rel="dns-prefetch" href="https://image.tmdb.org" />
-    <script
-      src="https://cdn.jsdelivr.net/npm/@tsparticles/confetti@3.0.3/tsparticles.confetti.bundle.min.js"
-    ></script>
+    <script src="/vendor/confetti.bundle.min.js" defer></script>
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     <slot name="head" />

@@ -7,8 +7,9 @@ import { ADMIN_COOKIE, verifyAdminSession } from "./lib/auth";
  * Endpoints que pueden llamarse sin sesión de admin.
  * Cualquier otro `/api/*` exige sesión válida.
  *
- * `register-review` se valida dentro del propio handler porque admite tanto
- * sesión de admin como un token de selección válido.
+ * El antiguo flujo público de `register-review` por token ya no existe: la
+ * taquilla pasa por `validate-and-select`, así que registrar críticas exige
+ * sesión de admin.
  */
 const PUBLIC_API = new Set<string>([
   "/api/admin-login",
@@ -22,7 +23,6 @@ const PUBLIC_API = new Set<string>([
   "/api/confirm-selection",
   "/api/confirm-catalog-selection",
   "/api/validate-tokens",
-  "/api/register-review",
 ]);
 
 /**
@@ -35,6 +35,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 };
 
 function withSecurityHeaders(response: Response): Response {

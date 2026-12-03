@@ -19,6 +19,39 @@ const skip = RUN_DB_TESTS
   ? false
   : "define TEST_DB=1 para ejecutar los tests de base de datos";
 
+/**
+ * `createTriggerToken()` desactiva todos los tokens activos. Ejecutar estos
+ * tests contra la base de producción cerraría la taquilla abierta, así que
+ * exigen una URL de test explícita (o una base local por DB_*), nunca la de
+ * TiDB de producción.
+ */
+if (RUN_DB_TESTS) {
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+  const productionDatabaseUrl = process.env.TIDB_DATABASE_URL;
+  const usesLocalDb = !productionDatabaseUrl && process.env.DB_NAME;
+
+  if (!testDatabaseUrl && !usesLocalDb) {
+    throw new Error(
+      "pnpm test:db exige TEST_DATABASE_URL (o una base local por DB_*) " +
+        "para no ejecutarse contra producción."
+    );
+  }
+
+  if (
+    testDatabaseUrl &&
+    productionDatabaseUrl &&
+    testDatabaseUrl === productionDatabaseUrl
+  ) {
+    throw new Error(
+      "TEST_DATABASE_URL coincide con TIDB_DATABASE_URL. Usa una base de " +
+        "pruebas distinta: estos tests desactivan los tokens activos."
+    );
+  }
+
+  // db.ts lee TIDB_DATABASE_URL; los tests apuntan a la base de pruebas.
+  if (testDatabaseUrl) process.env.TIDB_DATABASE_URL = testDatabaseUrl;
+}
+
 const createdTokens: string[] = [];
 
 async function insertToken(token: string, expiresSql: string) {

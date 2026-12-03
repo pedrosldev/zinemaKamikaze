@@ -34,6 +34,7 @@ por dentro como pase de la ronda, pero el usuario ya no lo teclea ni el admin lo
 | Tema | Estado |
 |---|---|
 | **Triple elección sin reserva** | Dos personas pueden abrir el selector a la vez; gana la primera que confirma, no la primera que pulsa. Para eso hace falta `reserved_until` y una migración pequeña |
+| **Oferta triple elección no persistida** | El ticket firmado impide confirmar una película fuera de las 3 ofertadas, pero repetir `validate-and-select` genera un sorteo nuevo. Persistir la oferta en BD (o un `reserved_until`) eliminaría el “reroll”; queda como P2 |
 | **Token visible en el `GET`** | Sigue viajando al navegador, igual que cuando se publicaba en redes. Su exposición no empeora |
 | **Firma del usuario** | Se mantiene el campo opcional, colocado debajo del botón para no frenar la carrera |
 | **Reapertura** | Manual desde `/admin` (no automática al publicar la crítica) |
@@ -49,7 +50,7 @@ por dentro como pase de la ronda, pero el usuario ya no lo teclea ni el admin lo
 
 | Tema | Notas |
 |---|---|
-| Rate limiting en `/api/admin-login` | Riesgo aceptado y documentado en `AUDITORIA.md` |
+| Rate limiting en `/api/admin-login` | Implementado en memoria por isolate (10 intentos/15 min por IP). Complementar con una regla WAF de Cloudflare para producción |
 | `ADMIN_PASSWORD` de 12 caracteres | Decisión del usuario, no cambiar |
 | `astro check` en CI | No está instalado (`@astrojs/check`, `typescript`) |
 | Borrar deployments antiguos de Pages | Siguen accesibles en su URL y ejecutan el código previo al fix de CPU |
@@ -57,7 +58,23 @@ por dentro como pase de la ronda, pero el usuario ya no lo teclea ni el admin lo
 | `wrangler` sin declarar en `package.json` | Entra como peer de `@astrojs/cloudflare`; la versión flota con el lockfile |
 | Doble pipeline de deploy | Integración Git + `wrangler pages deploy` conviven |
 
-## 3. Descartado / aparcado
+## 3. Auditoría P1 aplicada (`fix/auditoria-p1`)
+
+**Estado:** implementada y verificada contra MySQL local; pendiente de merge.
+
+| Cambio | Nota de despliegue |
+|---|---|
+| Ticket HMAC en triple elección | Firma con `ADMIN_PASSWORD`; no hay variable nueva. Rotar la contraseña invalida los tickets abiertos (duran 15 min) |
+| Rate limiting en memoria | `src/lib/rateLimit.ts`. Es por isolate: añadir regla de rate limiting en Cloudflare para producción |
+| `register-review` solo admin | Eliminado de `PUBLIC_API`; ya no acepta el flujo público por token |
+| Confeti self-hosted | `/vendor/confetti.bundle.min.js`; se quitó la dependencia de jsDelivr |
+| Adaptadores | Cloudflare en `pnpm build`; `@astrojs/node` solo en `pnpm dev` para hablar con XAMPP |
+| `pnpm test:db` | Exige `TEST_DATABASE_URL` distinta de `TIDB_DATABASE_URL`, o una base local por `DB_*`. Nunca apuntar a TiDB |
+| Overrides de dependencias | En `pnpm-workspace.yaml` (pnpm 12 ya no lee `pnpm.overrides` de `package.json`) |
+| HSTS y caché | Añadidos en `post-build.js` y `middleware.ts` |
+| Dependencias | Eliminados `@astrojs/netlify` y `openai`; Astro 7.4.14, mysql2 3.26 y `@astrojs/cloudflare` 14.4.10 |
+
+## 4. Descartado / aparcado
 
 - **Índice compacto del catálogo (opción C).** El arranque en frío de `/movies` (~236-410 ms)
   resultó no ser la causa de los 1102; el `sort` síncrono lo era. No hace falta mientras no

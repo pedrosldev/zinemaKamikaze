@@ -29,6 +29,8 @@ interface SelectionResult {
     poster: string | null;
   }>;
   token?: string;
+  /** Firma de las 3 películas ofrecidas (modo triple_choice). */
+  ticket?: string;
   message?: string;
 }
 
@@ -125,7 +127,12 @@ export function initTaquilla(): void {
       // Se reutiliza el selector que ya existía en el flujo del formulario.
       if (response.ok && result.valid && result.mode === "triple_choice" && result.movies?.length) {
         container.style.display = "none";
-        showMovieSelector(result.movies, result.token ?? state.token, selectedBy);
+        showMovieSelector(
+          result.movies,
+          result.token ?? state.token,
+          selectedBy,
+          result.ticket
+        );
         return;
       }
 

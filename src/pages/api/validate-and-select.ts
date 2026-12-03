@@ -1,5 +1,7 @@
 import type { APIRoute } from "astro";
 import { pool, TOKEN_USABLE_SQL } from "../../lib/db";
+import { clientKey, rateLimit, tooManyRequests } from "../../lib/rateLimit";
+import { createSelectionTicket } from "../../lib/selectionTicket";
 import titlesData from "../../data/all_titles_with_id.json";
 
 export const prerender = false;
@@ -74,9 +76,20 @@ function json(body: unknown, status: number): Response {
   });
 }
 
-export const POST: APIRoute = async ({ request }) => {
-  const body = await request.json();
-  const { token, selected_by } = body;
+export const POST: APIRoute = async ({ request, locals }) => {
+  // Un pase solo debería gastarse una vez; limita el sondeo y los reintentos
+  // automáticos por IP.
+  const limit = rateLimit(clientKey(request, "select"), 10, 60_000);
+  if (!limit.allowed) return tooManyRequests(limit.retryAfter);
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ valid: false, message: "JSON no válido" }, 400);
+  }
+
+  const { token, selected_by } = body ?? {};
 
   if (!token) {
     return json({ valid: false, message: "Token requerido" }, 400);
@@ -134,7 +147,11 @@ export const POST: APIRoute = async ({ request }) => {
       ? modeRows[0].setting_value
       : "normal";
 
-    const selectedBy = selected_by || "Anónimo";
+    const selectedBy =
+      (typeof selected_by === "string" && selected_by.trim()
+        ? selected_by.trim()
+        : "Anónimo"
+      ).slice(0, 100);
 
     // ===== MODO NORMAL: seleccionar 1 película y registrar directamente =====
     if (selectionMode === "normal") {
@@ -216,6 +233,20 @@ export const POST: APIRoute = async ({ request }) => {
         );
       }
 
+      // El ticket ata estas 3 películas al token: confirm-selection ya no
+      // acepta cualquier película del catálogo.
+      const secret = locals.adminPassword;
+      if (!secret) {
+        await connection.rollback();
+        return json(
+          { valid: false, message: "La selección no está configurada" },
+          503
+        );
+      }
+
+      const filmIds = selectedFilms.map((film) => Number(film.id));
+      const ticket = await createSelectionTicket(secret, String(token), filmIds);
+
       // No se consume el token hasta que el usuario confirme.
       await connection.commit();
 
@@ -225,6 +256,7 @@ export const POST: APIRoute = async ({ request }) => {
           mode: "triple_choice",
           message: "Elige una de estas 3 películas",
           token,
+          ticket,
           movies: selectedFilms.map((film) => ({
             film_id: film.id,
             title: film.title,

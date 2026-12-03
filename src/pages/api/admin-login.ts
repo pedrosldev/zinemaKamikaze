@@ -6,6 +6,12 @@ import {
   createAdminSession,
   safeCompare,
 } from "../../lib/auth";
+import {
+  clientKey,
+  rateLimit,
+  resetRateLimit,
+  tooManyRequests,
+} from "../../lib/rateLimit";
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -20,8 +26,23 @@ export const POST: APIRoute = async ({
   locals,
   url,
 }) => {
+  const loginKey = clientKey(request, "login");
+  const limit = rateLimit(loginKey, 10, 15 * 60_000);
+  if (!limit.allowed) {
+    return tooManyRequests(
+      limit.retryAfter,
+      "Demasiados intentos. Espera antes de volver a probar."
+    );
+  }
+
+  let password: unknown;
   try {
-    const { password } = await request.json();
+    ({ password } = await request.json());
+  } catch {
+    return json({ success: false, message: "JSON no válido" }, 400);
+  }
+
+  try {
     const adminPassword = locals.adminPassword;
 
     if (!adminPassword) {
@@ -34,6 +55,8 @@ export const POST: APIRoute = async ({
     if (typeof password !== "string" || !safeCompare(password, adminPassword)) {
       return json({ success: false, message: "Contraseña incorrecta" }, 401);
     }
+
+    resetRateLimit(loginKey);
 
     const session = await createAdminSession(adminPassword);
 
