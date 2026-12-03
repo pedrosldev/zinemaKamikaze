@@ -1,4 +1,5 @@
-import { existsSync, cpSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, cpSync, writeFileSync, rmSync, readdirSync, statSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 const dist = 'dist';
@@ -44,6 +45,48 @@ if (existsSync(join(dist, 'server'))) {
 }
 
 // 4. Cabeceras de seguridad y caché.
+//    Astro incrusta algunos scripts en el HTML prerenderizado (p. ej. /catalog).
+//    En vez de abrir `unsafe-inline`, se permite solo el hash exacto de cada uno.
+function collectInlineScriptHashes(dir, hashes = new Set()) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      // dist/client es la copia de origen; ya está replicada en dist/.
+      if (entry !== 'client') collectInlineScriptHashes(full, hashes);
+    } else if (entry.endsWith('.html')) {
+      const html = readFileSync(full, 'utf8');
+      const re = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
+      let match;
+      while ((match = re.exec(html))) {
+        const code = match[1];
+        if (!code.trim()) continue;
+        const digest = createHash('sha256').update(code, 'utf8').digest('base64');
+        hashes.add(`'sha256-${digest}'`);
+      }
+    }
+  }
+  return hashes;
+}
+
+const inlineHashes = [...collectInlineScriptHashes(dist)];
+const scriptSrc = inlineHashes.length
+  ? `script-src 'self' ${inlineHashes.join(' ')}`
+  : "script-src 'self'";
+const csp = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  scriptSrc,
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data: blob: https://image.tmdb.org https://i.ytimg.com https://img.youtube.com",
+  "connect-src 'self'",
+  "media-src 'self'",
+  "frame-src 'none'",
+].join("; ");
+
 const headersContent = `/_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -65,7 +108,7 @@ const headersContent = `/_astro/*
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://image.tmdb.org https://i.ytimg.com https://img.youtube.com; connect-src 'self'; media-src 'self'; frame-src 'none'
+  Content-Security-Policy: ${csp}
 `;
 writeFileSync(join(dist, '_headers'), headersContent);
 
