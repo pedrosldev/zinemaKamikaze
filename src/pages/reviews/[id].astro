@@ -236,6 +236,9 @@ const isQuote = (paragraph: string) => /^[“"«]/.test(paragraph);
 
       <form class="comments__form" id="comments-form">
         <input type="hidden" name="review_id" value={review.id} />
+        <p class="comments__privacy">
+          Tu nombre y tu comentario se mostrarán públicamente.
+        </p>
 
         <div class="comments__field">
           <label class="comments__label" for="comments-author">Tu nombre</label>
@@ -902,6 +905,13 @@ const isQuote = (paragraph: string) => /^[“"«]/.test(paragraph);
     font-size: 0.56rem;
     letter-spacing: 0.1em;
     color: rgba(236, 226, 201, 0.4);
+  }
+
+  .comments__privacy {
+    margin: 0;
+    font-size: 0.62rem;
+    line-height: 1.5;
+    color: rgba(236, 226, 201, 0.55);
   }
 
   .comments__actions {
