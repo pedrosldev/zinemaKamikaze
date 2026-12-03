@@ -23,9 +23,6 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 
-# Local Netlify folder
-.netlify
-
 # Notas internas de trabajo (no forman parte del proyecto público)
 AUDITORIA.md
 PENDIENTES.md

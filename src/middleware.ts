@@ -68,7 +68,7 @@ async function resolveCloudflareEnv(): Promise<any | null> {
     const { env } = await import("cloudflare:workers");
     return env ?? null;
   } catch {
-    // En local (Node/Netlify) este módulo no existe.
+    // En local (Node) este módulo no existe.
     return null;
   }
 }
