@@ -22,7 +22,6 @@ const PUBLIC_API = new Set<string>([
   "/api/validate-and-select",
   "/api/confirm-selection",
   "/api/confirm-catalog-selection",
-  "/api/validate-tokens",
 ]);
 
 /**
@@ -37,6 +36,25 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 };
+
+// CSP solo en producción: en `astro dev` el HMR inyecta scripts inline y una
+// política estricta los bloquearía. El resto de cabeceras sí aplican siempre.
+if (import.meta.env.PROD) {
+  SECURITY_HEADERS["Content-Security-Policy"] = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://image.tmdb.org https://i.ytimg.com https://img.youtube.com",
+    "connect-src 'self'",
+    "media-src 'self'",
+    "frame-src 'none'",
+  ].join("; ");
+}
 
 function withSecurityHeaders(response: Response): Response {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {

@@ -23,11 +23,11 @@ const { isViewingPeriod, latestMovie, expectationComments } = Astro.props;
 
 {isViewingPeriod && latestMovie && (
   <div id="expectation-comments-modal" class="expectation-modal">
-    <div class="modal-overlay" onclick="closeExpectationCommentsModal()"></div>
+    <div class="modal-overlay" data-expectation-close></div>
     <div class="modal-content">
       <div class="modal-header">
         <h2 class="comments-title">💬 ¿Qué esperas de "{latestMovie.title}"? ({expectationComments.length})</h2>
-        <button class="close-modal-btn" onclick="closeExpectationCommentsModal()" aria-label="Cerrar">
+        <button class="close-modal-btn" data-expectation-close type="button" aria-label="Cerrar">
           ✕
         </button>
       </div>

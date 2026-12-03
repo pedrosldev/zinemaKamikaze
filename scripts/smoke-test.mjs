@@ -137,27 +137,28 @@ await check('Login con contraseña incorrecta devuelve 401', async () => {
 });
 
 await check('Origen cruzado bloqueado (CSRF)', async () => {
-  const res = await request('/api/validate-tokens', {
+  // Content-Type "simple" + Origin ajeno: es lo que `checkOrigin` debe cortar.
+  const res = await request('/api/validate-and-select', {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'text/plain',
       Origin: 'https://origen-malicioso.example',
     },
-    body: JSON.stringify({ token: 'smoke-test' }),
+    body: 'token=smoke-test',
   });
   assert(res.status === 403, `esperaba 403, recibí ${res.status}`);
   return 'HTTP 403';
 });
 
 await check('La base de datos responde (consulta SQL)', async () => {
-  const res = await request('/api/validate-tokens', {
+  const res = await request('/api/validate-and-select', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: 'smoke-test-token-inexistente' }),
   });
   assert(res.status === 403, `esperaba 403 (token inválido), recibí ${res.status}; ¿base de datos no disponible?`);
   const body = await res.json();
-  assert(body.valid === false, 'respuesta inesperada de validate-tokens');
+  assert(body.valid === false, 'respuesta inesperada de validate-and-select');
   return 'consulta SQL correcta';
 });
 

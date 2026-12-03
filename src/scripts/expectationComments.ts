@@ -106,9 +106,15 @@ function initCommentForm(): void {
  * Debe llamarse cuando el DOM esté listo
  */
 export function initExpectationComments(): void {
-  // Hacer las funciones globales para que puedan ser llamadas desde onclick en el HTML
-  (window as any).openExpectationCommentsModal = openExpectationCommentsModal;
-  (window as any).closeExpectationCommentsModal = closeExpectationCommentsModal;
+  // Listeners en JS en lugar de `onclick` inline: permite una CSP sin
+  // `unsafe-inline` en `script-src`.
+  document
+    .getElementById("open-expectation-comments-btn")
+    ?.addEventListener("click", openExpectationCommentsModal);
+
+  document
+    .querySelectorAll<HTMLElement>("#expectation-comments-modal [data-expectation-close]")
+    .forEach((el) => el.addEventListener("click", closeExpectationCommentsModal));
 
   // Cerrar modal con ESC
   document.addEventListener('keydown', (e) => {
