@@ -125,3 +125,9 @@ El rate limiting de la aplicación es en memoria y por isolate: sirve como prime
 ## Créditos
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Licencia
+
+El código de este proyecto se distribuye bajo la [licencia MIT](LICENSE).
+
+Las fuentes incluidas en `public/fonts/` tienen sus propias licencias: Alfa Slab One es SIL Open Font License 1.1 (`OFL-alfa-slab-one.txt`) y Special Elite es Apache License 2.0 (`LICENSE-special-elite.txt`).
