@@ -16,17 +16,16 @@
     "smoke": "node scripts/smoke-test.mjs"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.3",
-    "@astrojs/netlify": "8.2.10",
-    "@astrojs/node": "11.1.9",
+    "@astrojs/cloudflare": "^14.4.10",
     "@justinribeiro/lite-youtube": "^1.9.0",
     "@tidbcloud/serverless": "^0.3.0",
-    "astro": "7.4.4",
+    "astro": "^7.4.14",
+    "cookie": "^2.0.2",
     "dotenv": "^16.5.0",
-    "mysql2": "^3.14.0",
-    "openai": "^4.87.3"
+    "mysql2": "^3.26.0"
   },
   "devDependencies": {
+    "@astrojs/node": "^11.1.15",
     "cross-env": "^10.1.0"
   }
 }

@@ -29,6 +29,8 @@ interface MovieResult {
     poster: string | null;
   }>;
   token?: string;
+  /** Firma de las 3 películas ofrecidas (modo triple_choice). */
+  ticket?: string;
   message?: string;
 }
 
@@ -391,7 +393,12 @@ async function validateToken(token: string): Promise<void> {
         tokenContainer!.style.display = "none";
 
         // Mostrar el selector de películas
-        showMovieSelector(result.movies, result.token || '', selectedBy);
+        showMovieSelector(
+          result.movies,
+          result.token || '',
+          selectedBy,
+          result.ticket
+        );
       }
       
       // ==== MODO CATALOG: Redirigir al catálogo ====
@@ -498,7 +505,8 @@ export function initTokenValidation(): void {
 export function showMovieSelector(
   movies: Array<{ film_id: number; title: string; year: string | number; poster: string | null }>,
   token: string,
-  selectedBy: string
+  selectedBy: string,
+  ticket?: string
 ): void {
   const selectorContainer = document.getElementById('movieSelector');
   const moviesGrid = document.getElementById('moviesGrid');
@@ -547,7 +555,7 @@ export function showMovieSelector(
     chooseBtn.dataset.filmId = String(movie.film_id);
     chooseBtn.textContent = '🎬 ELEGIR ESTA';
     chooseBtn.addEventListener('click', () => {
-      confirmSelection(movie, token, selectedBy, selectorMessage);
+      confirmSelection(movie, token, selectedBy, selectorMessage, ticket);
     });
 
     card.append(img, info, chooseBtn);
@@ -566,7 +574,8 @@ async function confirmSelection(
   movie: { film_id: number; title: string; year: string | number; poster: string | null },
   token: string,
   selectedBy: string,
-  messageDiv: HTMLElement
+  messageDiv: HTMLElement,
+  ticket?: string
 ): void {
   try {
     messageDiv.textContent = '⏳ Registrando película...';
@@ -577,6 +586,7 @@ async function confirmSelection(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         token,
+        ticket,
         film_id: movie.film_id,
         title: movie.title,
         year: movie.year,

@@ -47,11 +47,21 @@ if (existsSync(join(dist, 'server'))) {
 const headersContent = `/_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/styles/*
+  Cache-Control: public, max-age=86400
+
+/images/*
+  Cache-Control: public, max-age=604800
+
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
 `;
 writeFileSync(join(dist, '_headers'), headersContent);
 

@@ -155,7 +155,7 @@ export function getPool(): Pool {
 // ==========================================
 export const pool = {
   query: (...args: any[]) => (getPool() as any).query(...args),
-  execute: (...args: any[]) => (getPool() as any).query(...args),
+  execute: (...args: any[]) => (getPool() as any).execute(...args),
   getConnection: () => (getPool() as any).getConnection(),
 };
 

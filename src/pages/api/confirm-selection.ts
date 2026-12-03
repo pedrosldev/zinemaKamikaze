@@ -2,6 +2,8 @@
 import type { APIRoute } from "astro";
 import { pool, TOKEN_USABLE_SQL } from "../../lib/db";
 import { getMovieById } from "../../lib/catalogUtils";
+import { clientKey, rateLimit, tooManyRequests } from "../../lib/rateLimit";
+import { verifySelectionTicket } from "../../lib/selectionTicket";
 
 export const prerender = false;
 
@@ -16,9 +18,18 @@ function json(body: unknown, status: number): Response {
  * Confirma la selección de una película en modo triple_choice.
  * Registra la película en BD y marca el token como usado.
  */
-export const POST: APIRoute = async ({ request }) => {
-  const body = await request.json();
-  const { token, film_id, selected_by } = body;
+export const POST: APIRoute = async ({ request, locals }) => {
+  const limit = rateLimit(clientKey(request, "confirm"), 10, 60_000);
+  if (!limit.allowed) return tooManyRequests(limit.retryAfter);
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ success: false, message: "JSON no válido" }, 400);
+  }
+
+  const { token, film_id, selected_by, ticket } = body ?? {};
 
   if (!token || !film_id) {
     return json(
@@ -35,6 +46,32 @@ export const POST: APIRoute = async ({ request }) => {
   const catalogFilm = getMovieById(film_id);
   if (!catalogFilm) {
     return json({ success: false, message: "Película no válida" }, 400);
+  }
+
+  // El ticket demuestra que esta película salió del sorteo de esta ronda.
+  // Sin él, el endpoint no puede distinguir una elección legítima de una
+  // película elegida a mano.
+  const secret = locals.adminPassword;
+  if (!secret) {
+    return json(
+      { success: false, message: "La selección no está configurada" },
+      503
+    );
+  }
+
+  const selection = await verifySelectionTicket(secret, ticket);
+  if (
+    !selection ||
+    selection.token !== String(token) ||
+    !selection.filmIds.includes(Number(film_id))
+  ) {
+    return json(
+      {
+        success: false,
+        message: "La selección ha caducado. Vuelve a abrir la taquilla.",
+      },
+      403
+    );
   }
 
   const filmId = Number(catalogFilm.id);
@@ -61,7 +98,28 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
-    // 2. Evitar duplicar una selección pendiente de la misma película.
+    // 2. El modo tiene que seguir siendo triple elección: si el admin lo
+    // cambió mientras el selector estaba abierto, esta confirmación ya no
+    // corresponde a este endpoint.
+    const [modeRows]: any = await connection.query(
+      "SELECT setting_value FROM app_settings WHERE setting_key = 'selection_mode' LIMIT 1"
+    );
+    const selectionMode = modeRows.length
+      ? modeRows[0].setting_value
+      : "normal";
+
+    if (selectionMode !== "triple_choice") {
+      await connection.rollback();
+      return json(
+        {
+          success: false,
+          message: "El modo de selección ha cambiado. Recarga la página.",
+        },
+        409
+      );
+    }
+
+    // 3. Evitar duplicar una selección pendiente de la misma película.
     const [existingReviews]: any = await connection.query(
       "SELECT id FROM reviews WHERE film_id = ? AND viewing_period = true AND review IS NULL",
       [filmId]
@@ -78,10 +136,14 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
-    const selectedBy = selected_by || "Anónimo";
+    const selectedBy =
+      (typeof selected_by === "string" && selected_by.trim()
+        ? selected_by.trim()
+        : "Anónimo"
+      ).slice(0, 100);
     const watchedDate = new Date().toISOString().split("T")[0];
 
-    // 3. Consumir el token de forma atómica.
+    // 4. Consumir el token de forma atómica.
     const [tokenUpdate]: any = await connection.execute(
       `UPDATE trigger_tokens SET is_active = false, used_by = ? WHERE token = ? AND ${TOKEN_USABLE_SQL}`,
       [selectedBy, token]
@@ -95,7 +157,7 @@ export const POST: APIRoute = async ({ request }) => {
       );
     }
 
-    // 4. Insertar la nueva crítica con los datos canónicos del catálogo.
+    // 5. Insertar la nueva crítica con los datos canónicos del catálogo.
     await connection.execute(
       `INSERT INTO reviews
         (film_id, title, year, review, vibe, poster_url, viewing_period, expectation_mood, selected_by, youtube_id, watched_date)

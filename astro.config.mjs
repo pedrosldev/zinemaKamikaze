@@ -1,14 +1,17 @@
 // @ts-check
 import { defineConfig, envField } from 'astro/config';
-import netlify from '@astrojs/netlify';
 import cloudflare from '@astrojs/cloudflare';
+import node from '@astrojs/node';
 
+// Producción: Cloudflare Workers. Desarrollo: Node, para poder hablar con el
+// MySQL local (XAMPP). El adaptador de Cloudflare en `astro dev` levanta
+// workerd, que no tiene acceso al MySQL por TCP.
 const isDev = process.env.NODE_ENV === 'development';
 
 export default defineConfig({
   output: "server",
   adapter: isDev
-    ? netlify({ edgeMiddleware: false })
+    ? node({ mode: 'standalone' })
     : cloudflare({
       imageService: 'passthrough',
       prerenderEnvironment: 'node',

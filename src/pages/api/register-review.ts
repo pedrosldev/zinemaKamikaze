@@ -1,7 +1,6 @@
 // src/pages/api/register-review.ts
 import type { APIRoute } from "astro";
-import { insertReview, getTokenData, claimToken } from "../../lib/db";
-import { getMovieById } from "../../lib/catalogUtils";
+import { insertReview } from "../../lib/db";
 import { sanitizeVibe } from "../../lib/vibes";
 
 export const prerender = false;
@@ -13,76 +12,61 @@ function json(body: unknown, status: number): Response {
   });
 }
 
+/**
+ * Registra una crítica nueva.
+ *
+ * Solo lo usa el panel de admin: el antiguo flujo público por token quedó
+ * sustituido por /api/validate-and-select. Mantenerlo abierto permitía
+ * consumir una ronda con una película arbitraria y texto de crítica
+ * prerrellenado.
+ */
 export const POST: APIRoute = async ({ request, locals }) => {
-  const body = (await request.json()) as any;
+  if (locals.adminAuthenticated !== true) {
+    return json({ message: "No autorizado" }, 401);
+  }
 
-  const filmId = Number(body.film_id);
-  if (!body.film_id || !Number.isFinite(filmId)) {
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ message: "JSON no válido" }, 400);
+  }
+
+  const filmId = Number(body?.film_id);
+  if (!Number.isFinite(filmId) || filmId <= 0) {
     return json({ message: "El film_id es obligatorio" }, 400);
   }
 
-  const isAdmin = locals.adminAuthenticated === true;
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 255) : "";
+  if (!title) {
+    return json({ message: "El title es obligatorio" }, 400);
+  }
 
-  let selectedBy =
+  const selectedBy =
     typeof body.selected_by === "string" && body.selected_by.trim()
       ? body.selected_by.trim().slice(0, 100)
-      : isAdmin
-        ? "Admin"
-        : "Anónimo";
+      : "Admin";
 
-  let title = String(body.title || "").slice(0, 255);
-  let year = Number(body.year) || 0;
-  let poster = String(body.poster || "");
+  const watchedDate =
+    typeof body.watched_date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(body.watched_date)
+      ? body.watched_date
+      : new Date().toISOString().split("T")[0];
 
   try {
-    // Un usuario anónimo SOLO puede registrar si canjea un token válido.
-    if (!isAdmin) {
-      if (!body.token) {
-        return json({ message: "Token requerido" }, 401);
-      }
-
-      const tokenData = await getTokenData(String(body.token));
-      if (!tokenData || !tokenData.is_active) {
-        return json({ message: "Token inválido o ya utilizado" }, 403);
-      }
-
-      // Datos canónicos del catálogo: no se confía en title/year/poster
-      // enviados por el cliente.
-      const catalogFilm = getMovieById(filmId);
-      if (!catalogFilm) {
-        return json({ message: "Película no válida" }, 400);
-      }
-
-      title = catalogFilm.title;
-      year = Number(catalogFilm.year) || 0;
-      poster = catalogFilm.poster_path || "";
-      selectedBy = tokenData.used_by || selectedBy;
-
-      // Canje atómico: solo una petición puede consumir el token.
-      const claimed = await claimToken(String(body.token), selectedBy);
-      if (!claimed) {
-        return json({ message: "Token inválido o ya utilizado" }, 403);
-      }
-    } else if (!title) {
-      return json({ message: "El title es obligatorio" }, 400);
-    }
-
-    const watchedDate =
-      typeof body.watched_date === "string" && body.watched_date
-        ? body.watched_date
-        : new Date().toISOString().split("T")[0];
-
     await insertReview(
       filmId,
       title,
-      year,
+      Number(body.year) || 0,
       typeof body.review === "string" ? body.review.slice(0, 10000) : null,
       sanitizeVibe(body.vibe),
-      poster,
+      typeof body.poster === "string" ? body.poster.slice(0, 500) : "",
       true, // viewing_period
       null, // expectation_mood
       selectedBy,
-      typeof body.youtube_id === "string" ? body.youtube_id.slice(0, 50) : null,
+      typeof body.youtube_id === "string"
+        ? body.youtube_id.slice(0, 50)
+        : null,
       watchedDate
     );
 
