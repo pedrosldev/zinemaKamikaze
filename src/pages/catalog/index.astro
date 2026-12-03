@@ -29,3 +29,10 @@ const description = isFiltering
 >
   <CatalogView query={query} year={year} page={page} />
 </SiteLayout>
+
+<script>
+  import { initCatalogSelection } from "../../scripts/catalog/catalogSelection";
+
+  // En modo selección (taquilla → catálogo) cada tarjeta confirma la película.
+  initCatalogSelection();
+</script>
